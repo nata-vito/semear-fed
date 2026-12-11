@@ -21,10 +21,16 @@ const AdminBalanceSheetPage = lazy(() =>
     default: m.AdminBalanceSheetPage,
   }))
 );
+const AdminSettingsPage = lazy(() =>
+  import("./pages/AdminSettingsPage").then((m) => ({
+    default: m.AdminSettingsPage,
+  }))
+);
 
 export const adminRoutes: RouteObject[] = [
   { path: "/admin", element: <AdminDashboardPage /> },
   { path: "/admin/entradas", element: <AdminInflowsPage /> },
   { path: "/admin/saidas", element: <AdminOutflowsPage /> },
   { path: "/admin/balancete", element: <AdminBalanceSheetPage /> },
+  { path: "/admin/configuracoes", element: <AdminSettingsPage /> },
 ];

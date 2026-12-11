@@ -16,6 +16,7 @@ Construída com **Vite + React 19 + TypeScript + Tailwind CSS v4 + TanStack Quer
   - Shells iniciais de **Portal do Membro** (`/membro`, com banner quando há ticket ADM pendente) e **Painel Administrativo** (`/admin`, com contador ao vivo de tickets pendentes).
 - [x] **Fase 2 — Portal do Membro**: formulário mobile-first de lançamento com foto de envelope/comprovante obrigatória e preview (`/membro/novo-lancamento`), extrato mensal filtrável com visualização segura do comprovante e gráfico Recharts de evolução mês a mês.
 - [x] **Fase 3 — Gestão Financeira ADM**: dashboard com evolução mês a mês (Entradas × Saídas) e acesso ao Portal do Membro, conferência de entradas + lançamento manual por membro (`/admin/entradas`), controle de saídas (`/admin/saidas`) e balancete mensal com fechamento, CSV e impressão/PDF (`/admin/balancete`).
+- [x] **Fase 4 — White-Label Editável & API Keys**: tela `/admin/configuracoes` para editar nome, logo e cores da igreja ao vivo e gerar/revogar API Keys para agentes de IA e bots de WhatsApp.
 
 ---
 
@@ -66,6 +67,7 @@ Acesse: `http://localhost:5173`
 | `/admin/entradas` | `features/admin` | `CHURCH_ADMIN` | Conferência de comprovantes de membros e lançamento manual (por membro específico ou anônimo) |
 | `/admin/saidas` | `features/admin` | `CHURCH_ADMIN` | Registro e histórico de despesas/saídas da igreja |
 | `/admin/balancete` | `features/admin` | `CHURCH_ADMIN` | Balancete mensal consolidado, fechamento do mês, exportação CSV e impressão/PDF |
+| `/admin/configuracoes` | `features/admin` | `CHURCH_ADMIN` | Edição de identidade visual white-label e gerenciamento de API Keys (Agentes/WhatsApp) |
 | `/admin/tickets` | `features/tickets` | `CHURCH_ADMIN` | Painel de aprovação/rejeição de solicitações de acesso ADM |
 
 ---
@@ -145,3 +147,25 @@ semear-fed/
 - **Botão "Continuar com o Google" desabilitado**: cadastre primeiro uma igreja em `/cadastrar-igreja` ou selecione uma igreja já cadastrada no seletor acima do card de login.
 - **Erro `origin_mismatch` no popup do Google**: adicione `http://localhost:5173` em *Origens JavaScript autorizadas* no Google Auth Platform → Clientes.
 - **Requisições `/api/...` falhando**: confirme se o backend (`python run.py`) está rodando na porta `8000`.
+
+---
+
+## 10. Backlog Futuro & Evolução do Produto
+
+### Onda 1 — Produtividade Financeira & Tesouraria
+- **Categorias customizadas & dinâmicas**: gerenciamento completo de categorias de Entrada e Saída por igreja, com flag `incide_dizimo_dos_dizimos` refletida automaticamente em todas as telas e balancetes.
+- **Aprovação em lote (*Aprovar todos os pendentes*)**: botão com modal de confirmação (quantidade + valor total) para agilizar a conferência de comprovantes.
+- **Barra de pesquisa por nome do membro**: combobox pesquisável no lançamento manual do ADM, busca no extrato de entradas e relatório individual por membro.
+- **Balancete Anual + Dízimo dos Dízimos**: visão consolidada dos 12 meses (entradas, saídas, saldo final e cálculo configurável do **Dízimo dos Dízimos**) pronta para exportar em CSV/PDF.
+
+### Onda 2 — Bot Global Único no WhatsApp + IA Conversacional
+- **Canal único multi-tenant**: um único número oficial do Semear no WhatsApp identificando automaticamente a igreja pelo telefone do membro.
+- **Fluxo "Foto-Primeiro" (*Photo-First*)**: membros podem mandar a foto do comprovante/PDF direto de uma vez (com ou sem legenda, ou múltiplas fotos seguidas).
+- **Inspirações adaptadas do *Meu Assessor***:
+  - Entrada multimodal (**Foto/PDF + Áudio + Texto**) com recibo imediato e botões **[✏️ Corrigir]** / **[↩️ Desfazer]**.
+  - **Resumo proativo no WhatsApp** (semanal/mensal para Pastor e Tesoureiro).
+  - **Cofre de notas fiscais via WhatsApp** arquivadas automaticamente por mês/categoria.
+  - **Ações para Membros e ADMs** no mesmo canal.
+
+### Onda 3 — Governança & Escala
+- **Estorno auditado** de lançamentos, **lembretes de contas recorrentes**, **gestão de membros (`/admin/membros`)**, **recibo anual em PDF**, **múltiplas congregações/filiais** e **conciliação bancária** (OFX/CSV e futuro **Open Finance somente leitura**).

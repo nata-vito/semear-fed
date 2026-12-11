@@ -212,3 +212,49 @@ export function getChurchEvolution(year: number) {
     `/api/v1/finance/admin/evolution?year=${year}`
   );
 }
+
+// --- Phase 4: White-Label Branding & Integration API Keys ---
+
+export interface ApiKeyItem {
+  key_id: string;
+  name: string;
+  key_prefix: string;
+  scopes: string[];
+  is_active: boolean;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface CreateApiKeyResponse extends ApiKeyItem {
+  raw_api_key: string;
+}
+
+export function updateChurchBranding(payload: {
+  name?: string;
+  logo_url?: string;
+  primary_color?: string;
+  secondary_color?: string;
+  accent_color?: string;
+}) {
+  return apiFetch("/api/v1/tenants/me/branding", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listApiKeys() {
+  return apiFetch<ApiKeyItem[]>("/api/v1/integrations/api-keys");
+}
+
+export function createApiKey(payload: { name: string; scopes: string[] }) {
+  return apiFetch<CreateApiKeyResponse>("/api/v1/integrations/api-keys", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function revokeApiKey(keyId: string) {
+  return apiFetch<ApiKeyItem>(`/api/v1/integrations/api-keys/${keyId}`, {
+    method: "DELETE",
+  });
+}

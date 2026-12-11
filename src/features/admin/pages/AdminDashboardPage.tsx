@@ -6,6 +6,7 @@ import {
   BarChart3,
   FileSpreadsheet,
   LogOut,
+  Settings,
   ShieldCheck,
   Ticket,
   User,
@@ -86,6 +87,12 @@ export function AdminDashboardPage() {
               <ShieldCheck className="h-3.5 w-3.5 mr-1" />
               ADM da Igreja
             </Badge>
+            <Link to="/admin/configuracoes">
+              <Button variant="outline">
+                <Settings className="h-4 w-4" />
+                Configurações & API Keys
+              </Button>
+            </Link>
             <Link to="/membro">
               <Button variant="outline">
                 <User className="h-4 w-4" />
