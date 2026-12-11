@@ -409,3 +409,98 @@ export function revokeApiKey(keyId: string) {
     method: "DELETE",
   });
 }
+
+// --- Wave 2: Global Single-Number WhatsApp Bot & Simulator ---
+
+export interface BotActionOption {
+  id: string;
+  title: string;
+  description?: string | null;
+}
+
+export interface BotReply {
+  text: string;
+  buttons: BotActionOption[];
+  list_title?: string | null;
+  list_items: BotActionOption[];
+}
+
+export interface SimulatorTurnResponse {
+  phone_e164: string;
+  resolved_tenant_id: string | null;
+  resolved_tenant_name: string | null;
+  resolved_role: string | null;
+  session_state: string;
+  queued_media_count: number;
+  replies: BotReply[];
+  created_transaction_id?: string | null;
+}
+
+export interface WhatsAppBotStatusResponse {
+  mode: "META_CLOUD_API" | "SIMULATOR";
+  display_number: string;
+  webhook_path: string;
+  active_sessions_count: number;
+  queued_media_count: number;
+  messages_count: number;
+  tenant_name: string;
+}
+
+export interface WhatsAppLogItemResponse {
+  log_id: string;
+  phone_e164: string;
+  direction: "INBOUND" | "OUTBOUND";
+  message_type: string;
+  content_text: string | null;
+  interactive_payload: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface ProactiveSummaryResponse {
+  tenant_name: string;
+  period_label: string;
+  message_text: string;
+  recipients_count: number;
+  dispatched_via_meta: number;
+  recipients: string[];
+}
+
+export function getWhatsAppBotStatus() {
+  return apiFetch<WhatsAppBotStatusResponse>("/api/v1/whatsapp/admin/status");
+}
+
+export function listWhatsAppBotLogs(limit = 50) {
+  return apiFetch<WhatsAppLogItemResponse[]>(
+    `/api/v1/whatsapp/admin/logs?limit=${limit}`
+  );
+}
+
+export function sendWhatsAppSimulatorMessage(formData: FormData) {
+  return apiFetch<SimulatorTurnResponse>("/api/v1/whatsapp/simulator/message", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export function resetWhatsAppSimulatorSession(senderPhone: string) {
+  const form = new FormData();
+  form.set("sender_phone", senderPhone);
+  return apiFetch<{ status: string; phone_e164: string }>(
+    "/api/v1/whatsapp/simulator/reset",
+    {
+      method: "POST",
+      body: form,
+    }
+  );
+}
+
+export function triggerProactiveWhatsAppSummary(year?: number, month?: number) {
+  const params = new URLSearchParams();
+  if (year) params.set("year", String(year));
+  if (month) params.set("month", String(month));
+  const qs = params.toString();
+  return apiFetch<ProactiveSummaryResponse>(
+    `/api/v1/whatsapp/admin/proactive-summary${qs ? `?${qs}` : ""}`,
+    { method: "POST" }
+  );
+}

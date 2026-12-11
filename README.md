@@ -18,6 +18,7 @@ Construída com **Vite + React 19 + TypeScript + Tailwind CSS v4 + TanStack Quer
 - [x] **Fase 3 — Gestão Financeira ADM**: dashboard com evolução mês a mês (Entradas × Saídas) e acesso ao Portal do Membro, conferência de entradas + lançamento manual por membro (`/admin/entradas`), controle de saídas (`/admin/saidas`) e balancete mensal com fechamento, CSV e impressão/PDF (`/admin/balancete`).
 - [x] **Fase 4 — White-Label Editável & API Keys**: tela `/admin/configuracoes` para editar nome, logo e cores da igreja ao vivo e gerar/revogar API Keys para agentes de IA e bots de WhatsApp.
 - [x] **Onda 1 — Produtividade Financeira & Tesouraria**: categorias dinâmicas (`/admin/categorias`), busca de membros + relatório individual (`/admin/membros` e `MemberCombobox`), aprovação em lote com modal de confirmação (`/admin/entradas`), balancete anual (`/admin/balancete-anual`) e cálculo configurável de **Dízimo dos Dízimos** com repasse em 1 clique.
+- [x] **Onda 2 — Bot Global Único no WhatsApp**: console `/admin/whatsapp-bot` com **Simulador Interativo Photo-First** (upload de fotos/PDFs, rajada, áudio simulado, botões/listas clicáveis reais), disparo e prévia do **Resumo Proativo** e log de atividades em tempo real.
 
 ---
 
@@ -72,6 +73,7 @@ Acesse: `http://localhost:5173`
 | `/admin/membros` | `features/admin` | `CHURCH_ADMIN` | Pesquisa de membros e relatório individual anual com gráfico e comprovantes |
 | `/admin/categorias` | `features/admin` | `CHURCH_ADMIN` | Gerenciamento dinâmico de categorias (Entrada/Saída, ordem, Dízimo dos Dízimos, ativar/desativar) |
 | `/admin/configuracoes` | `features/admin` | `CHURCH_ADMIN` | Edição de identidade visual white-label, taxa do Dízimo dos Dízimos e API Keys |
+| `/admin/whatsapp-bot` | `features/admin` | `CHURCH_ADMIN` | Console e Simulador Interativo do Bot Global WhatsApp (Photo-First, Resumo Proativo e Logs) |
 | `/admin/tickets` | `features/tickets` | `CHURCH_ADMIN` | Painel de aprovação/rejeição de solicitações de acesso ADM |
 
 ---
@@ -162,14 +164,13 @@ semear-fed/
 - [x] **Barra de pesquisa por nome do membro**: combobox pesquisável (`MemberCombobox`) no lançamento manual do ADM, busca no extrato de entradas e relatório individual por membro (`/admin/membros`).
 - [x] **Balancete Anual + Dízimo dos Dízimos**: visão consolidada dos 12 meses (`/admin/balancete-anual`) e cálculo configurável do **Dízimo dos Dízimos** pronta para exportar em CSV/PDF.
 
-### Onda 2 — Bot Global Único no WhatsApp + IA Conversacional
-- **Canal único multi-tenant**: um único número oficial do Semear no WhatsApp identificando automaticamente a igreja pelo telefone do membro.
-- **Fluxo "Foto-Primeiro" (*Photo-First*)**: membros podem mandar a foto do comprovante/PDF direto de uma vez (com ou sem legenda, ou múltiplas fotos seguidas).
-- **Inspirações adaptadas do *Meu Assessor***:
-  - Entrada multimodal (**Foto/PDF + Áudio + Texto**) com recibo imediato e botões **[✏️ Corrigir]** / **[↩️ Desfazer]**.
-  - **Resumo proativo no WhatsApp** (semanal/mensal para Pastor e Tesoureiro).
-  - **Cofre de notas fiscais via WhatsApp** arquivadas automaticamente por mês/categoria.
-  - **Ações para Membros e ADMs** no mesmo canal.
+### Onda 2 — Bot Global Único no WhatsApp + IA Conversacional *(Concluída)*
+- [x] **Canal único multi-tenant**: um único número oficial do Semear no WhatsApp identificando automaticamente a igreja pelo telefone do membro (e escolha interativa caso participe de 2+ igrejas).
+- [x] **Fluxo "Foto-Primeiro" (*Photo-First*)**: membros podem mandar a foto do comprovante/PDF direto de uma vez (com ou sem legenda, ou múltiplas fotos em rajada).
+- [x] **Console `/admin/whatsapp-bot` & Inspirações adaptadas do *Meu Assessor***:
+  - Simulador no navegador (**Foto/PDF + Áudio simulado + Texto**) com recibo imediato e botões **[✅ Confirmar]** / **[✏️ Corrigir]** / **[↩️ Desfazer]**.
+  - **Resumo proativo no WhatsApp** gerado em 1 clique para Pastor e Tesoureiro.
+  - **Cofre de notas fiscais** e **ações para Membros e ADMs** no mesmo canal.
 
 ### Onda 3 — Governança & Escala
 - **Estorno auditado** de lançamentos, **lembretes de contas recorrentes**, **gestão de membros (`/admin/membros`)**, **recibo anual em PDF**, **múltiplas congregações/filiais** e **conciliação bancária** (OFX/CSV e futuro **Open Finance somente leitura**).

@@ -7,6 +7,7 @@ import {
   CalendarRange,
   FileSpreadsheet,
   LogOut,
+  MessageCircle,
   Settings,
   ShieldCheck,
   Tag,
@@ -226,6 +227,19 @@ export function AdminDashboardPage() {
               <h2 className="font-semibold text-slate-900">Tickets de Acesso ADM</h2>
               <p className="text-xs text-slate-600">
                 Aprovar ou rejeitar solicitações de acesso administrativo.
+              </p>
+            </Card>
+          </Link>
+
+          <Link to="/admin/whatsapp-bot" className="block">
+            <Card className="h-full space-y-2 hover:border-[var(--brand-primary)] transition">
+              <div className="flex items-center justify-between">
+                <MessageCircle className="h-6 w-6 text-emerald-600" />
+                <Badge variant="success">Onda 2</Badge>
+              </div>
+              <h2 className="font-semibold text-slate-900">Bot WhatsApp Global</h2>
+              <p className="text-xs text-slate-600">
+                Simulador Photo-First, resumo proativo, logs e Meta Cloud API.
               </p>
             </Card>
           </Link>

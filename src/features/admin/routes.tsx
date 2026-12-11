@@ -41,6 +41,11 @@ const AdminSettingsPage = lazy(() =>
     default: m.AdminSettingsPage,
   }))
 );
+const AdminWhatsAppBotPage = lazy(() =>
+  import("./pages/AdminWhatsAppBotPage").then((m) => ({
+    default: m.AdminWhatsAppBotPage,
+  }))
+);
 
 export const adminRoutes: RouteObject[] = [
   { path: "/admin", element: <AdminDashboardPage /> },
@@ -51,4 +56,5 @@ export const adminRoutes: RouteObject[] = [
   { path: "/admin/categorias", element: <AdminCategoriesPage /> },
   { path: "/admin/membros", element: <AdminMembersPage /> },
   { path: "/admin/configuracoes", element: <AdminSettingsPage /> },
+  { path: "/admin/whatsapp-bot", element: <AdminWhatsAppBotPage /> },
 ];
