@@ -5,6 +5,7 @@ import {
   ArrowUpCircle,
   BarChart3,
   CalendarRange,
+  FileSearch,
   FileSpreadsheet,
   Landmark,
   LogOut,
@@ -35,6 +36,7 @@ import { useTenantTheme } from "@/shared/theme/TenantThemeContext";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
+import { NotificationBell } from "@/shared/ui/NotificationBell";
 
 export function AdminDashboardPage() {
   const { config } = useTenantTheme();
@@ -88,6 +90,7 @@ export function AdminDashboardPage() {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <NotificationBell />
             <Badge variant="success">
               <ShieldCheck className="h-3.5 w-3.5 mr-1" />
               ADM da Igreja
@@ -254,6 +257,19 @@ export function AdminDashboardPage() {
               <h2 className="font-semibold text-slate-900">Governança & Conciliação</h2>
               <p className="text-xs text-slate-600">
                 Contas recorrentes, orçamentos por categoria e extrato OFX/CSV.
+              </p>
+            </Card>
+          </Link>
+
+          <Link to="/admin/auditoria" className="block">
+            <Card className="h-full space-y-2 hover:border-[var(--brand-primary)] transition">
+              <div className="flex items-center justify-between">
+                <FileSearch className="h-6 w-6 text-slate-700" />
+                <Badge variant="default">Onda 4</Badge>
+              </div>
+              <h2 className="font-semibold text-slate-900">Trilha de Auditoria</h2>
+              <p className="text-xs text-slate-600">
+                Logs imutáveis de conferências, estornos, permissões e exportação CSV.
               </p>
             </Card>
           </Link>

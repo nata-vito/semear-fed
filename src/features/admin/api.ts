@@ -722,3 +722,44 @@ export function ignoreBankLine(lineId: string) {
     }
   );
 }
+
+// --- Wave 4: Audit Trail Viewer & CSV Export ---
+
+export interface AuditLogItem {
+  log_id: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  actor_user_id: string | null;
+  actor_name: string | null;
+  actor_email: string | null;
+  before_data: Record<string, unknown> | null;
+  after_data: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export function listAuditLogs(params: {
+  action?: string;
+  entity_type?: string;
+  search?: string;
+  limit?: number;
+}) {
+  const sp = new URLSearchParams();
+  if (params.action) sp.set("action", params.action);
+  if (params.entity_type) sp.set("entity_type", params.entity_type);
+  if (params.search && params.search.trim()) sp.set("search", params.search.trim());
+  if (params.limit) sp.set("limit", String(params.limit));
+  const qs = sp.toString() ? `?${sp.toString()}` : "";
+  return apiFetch<AuditLogItem[]>(`/api/v1/audit/logs${qs}`);
+}
+
+export function downloadAuditLogsCsv(params: {
+  action?: string;
+  entity_type?: string;
+}): Promise<void> {
+  const sp = new URLSearchParams();
+  if (params.action) sp.set("action", params.action);
+  if (params.entity_type) sp.set("entity_type", params.entity_type);
+  const qs = sp.toString() ? `?${sp.toString()}` : "";
+  return downloadCsv(`/api/v1/audit/logs/export${qs}`, "trilha_auditoria.csv");
+}

@@ -20,6 +20,7 @@ Construída com **Vite + React 19 + TypeScript + Tailwind CSS v4 + TanStack Quer
 - [x] **Onda 1 — Produtividade Financeira & Tesouraria**: categorias dinâmicas (`/admin/categorias`), busca de membros + relatório individual (`/admin/membros` e `MemberCombobox`), aprovação em lote com modal de confirmação (`/admin/entradas`), balancete anual (`/admin/balancete-anual`) e cálculo configurável de **Dízimo dos Dízimos** com repasse em 1 clique.
 - [x] **Onda 2 — Bot Global Único no WhatsApp**: console `/admin/whatsapp-bot` com **Simulador Interativo Photo-First** (upload de fotos/PDFs, rajada, áudio simulado, botões/listas clicáveis reais), disparo e prévia do **Resumo Proativo** e log de atividades em tempo real.
 - [x] **Onda 3 — Governança Financeira & Escala**: estorno auditado em Entradas/Saídas, edição de membros/permissões em `/admin/membros`, **Recibo Consolidado Anual** (`/membro/recibo-anual`), multi-congregações nos lançamentos/balancete e console `/admin/governanca` (Contas Recorrentes, Tetos Mensais por Categoria e Conciliação Bancária OFX/CSV).
+- [x] **Onda 4 — IA Vision OCR, Notificações & Auditoria**: botão **"Ler Comprovante com IA"** em `/membro/novo-lancamento` (autopreenchimento de valor/data/forma/categoria), sininho **`NotificationBell`** em tempo real nos painéis Membro e ADM e central **`/admin/auditoria`** com filtro e exportação CSV.
 
 ---
 
@@ -77,6 +78,7 @@ Acesse: `http://localhost:5173`
 | `/admin/configuracoes` | `features/admin` | `CHURCH_ADMIN` | Edição de identidade visual white-label, taxa do Dízimo dos Dízimos e API Keys |
 | `/admin/whatsapp-bot` | `features/admin` | `CHURCH_ADMIN` | Console e Simulador Interativo do Bot Global WhatsApp (Photo-First, Resumo Proativo e Logs) |
 | `/admin/governanca` | `features/admin` | `CHURCH_ADMIN` | Contas Recorrentes, Orçamentos Mensais por Categoria e Conciliação Bancária (OFX/CSV) |
+| `/admin/auditoria` | `features/admin` | `CHURCH_ADMIN` | Trilha de Auditoria Imutável (filtros, diff Antes/Depois e CSV) |
 | `/admin/tickets` | `features/tickets` | `CHURCH_ADMIN` | Painel de aprovação/rejeição de solicitações de acesso ADM |
 
 ---
@@ -177,3 +179,8 @@ semear-fed/
 
 ### Onda 3 — Governança & Escala *(Concluída)*
 - [x] **Estorno auditado** de lançamentos (`/admin/entradas` e `/admin/saidas`), **contas recorrentes** e **orçamentos mensais** com alertas de teto (`/admin/governanca`), **gestão completa de membros** (`/admin/membros`), **recibo consolidado anual em PDF** (`/membro/recibo-anual`), **múltiplas congregações/filiais** no balancete e **conciliação bancária OFX/CSV** com auto-match. *(Futuro: Open Finance somente leitura).*
+
+### Onda 4 — IA Vision OCR, Notificações & Auditoria *(Concluída)*
+- [x] **Leitura automática de comprovantes com IA**: botão **"Ler Comprovante com IA"** em `/membro/novo-lancamento` para pré-preencher valor, data, forma de pagamento e categoria.
+- [x] **Sininho de Notificações (`NotificationBell`)**: alertas in-app em tempo real nos portais Membro e ADM com leitura individual/em massa e navegação direta.
+- [x] **Central de Auditoria (`/admin/auditoria`)**: visualização cronológica do `AuditLog` com detalhes *Antes / Depois* e exportação CSV.

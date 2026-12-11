@@ -51,6 +51,11 @@ const AdminGovernancePage = lazy(() =>
     default: m.AdminGovernancePage,
   }))
 );
+const AdminAuditPage = lazy(() =>
+  import("./pages/AdminAuditPage").then((m) => ({
+    default: m.AdminAuditPage,
+  }))
+);
 
 export const adminRoutes: RouteObject[] = [
   { path: "/admin", element: <AdminDashboardPage /> },
@@ -63,4 +68,5 @@ export const adminRoutes: RouteObject[] = [
   { path: "/admin/configuracoes", element: <AdminSettingsPage /> },
   { path: "/admin/whatsapp-bot", element: <AdminWhatsAppBotPage /> },
   { path: "/admin/governanca", element: <AdminGovernancePage /> },
+  { path: "/admin/auditoria", element: <AdminAuditPage /> },
 ];

@@ -1,9 +1,10 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Camera, CheckCircle2, FileText, Upload } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, FileText, Sparkles, Upload } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import {
   createContribution,
+  extractReceiptWithAI,
   listIncomeCategories,
 } from "@/features/member/api";
 import { ApiError } from "@/shared/api/client";
@@ -46,6 +47,7 @@ export function NewContributionPage() {
   const [description, setDescription] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [aiMessage, setAiMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!categoryId && categories && categories.length > 0) {
@@ -67,6 +69,45 @@ export function NewContributionPage() {
     },
   });
 
+  const aiMutation = useMutation({
+    mutationFn: extractReceiptWithAI,
+    onSuccess: (res) => {
+      let filledCount = 0;
+      if (res.amount) {
+        setAmount(String(res.amount));
+        filledCount += 1;
+      }
+      if (res.competence_date) {
+        setCompetenceDate(res.competence_date);
+        filledCount += 1;
+      }
+      if (res.payment_method) {
+        setPaymentMethod(res.payment_method);
+        setAttachmentType(
+          res.payment_method === "CASH_ENVELOPE" ? "ENVELOPE_PHOTO" : "RECEIPT"
+        );
+        filledCount += 1;
+      }
+      if (res.category_id) {
+        setCategoryId(res.category_id);
+        filledCount += 1;
+      }
+      const pct = Math.round(res.confidence * 100);
+      setAiMessage(
+        filledCount > 0
+          ? `IA preencheu ${filledCount} campo(s) automaticamente (confiança ${pct}%). Confira antes de enviar.`
+          : res.notes || "Não foi possível extrair os dados automaticamente — preencha manualmente."
+      );
+    },
+    onError: (err) => {
+      setAiMessage(
+        err instanceof ApiError
+          ? err.message
+          : "Não foi possível analisar o comprovante agora."
+      );
+    },
+  });
+
   if (authLoading) return null;
   if (!session) return <Navigate to="/" replace />;
   if (session.is_first_access) return <Navigate to="/onboarding" replace />;
@@ -74,6 +115,7 @@ export function NewContributionPage() {
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
     setReceiptFile(file);
+    setAiMessage(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     if (file && file.type.startsWith("image/")) {
       setPreviewUrl(URL.createObjectURL(file));
@@ -303,6 +345,28 @@ export function NewContributionPage() {
                     </>
                   )}
                 </label>
+
+                {receiptFile && (
+                  <div className="pt-1 space-y-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => aiMutation.mutate(receiptFile)}
+                      disabled={aiMutation.isPending}
+                    >
+                      <Sparkles className="h-4 w-4 text-amber-500" />
+                      {aiMutation.isPending
+                        ? "Analisando comprovante..."
+                        : "Ler Comprovante com IA"}
+                    </Button>
+                    {aiMessage && (
+                      <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                        {aiMessage}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <Input

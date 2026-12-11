@@ -33,6 +33,7 @@ import { useTenantTheme } from "@/shared/theme/TenantThemeContext";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
+import { NotificationBell } from "@/shared/ui/NotificationBell";
 
 const STATUS_LABELS: Record<string, { label: string; variant: "warning" | "success" | "danger" }> = {
   PENDING: { label: "Em conferência", variant: "warning" },
@@ -128,6 +129,7 @@ export function MemberDashboardPage() {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <NotificationBell />
             {session.role === "CHURCH_ADMIN" && (
               <Link to="/admin">
                 <Button variant="outline">Painel ADM</Button>

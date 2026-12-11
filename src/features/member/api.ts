@@ -139,6 +139,26 @@ export function getMyAnnualReceipt(year: number) {
   );
 }
 
+export interface ReceiptExtractionResponse {
+  amount: string | null;
+  competence_date: string | null;
+  payment_method: string | null;
+  category_id: string | null;
+  category_name: string | null;
+  confidence: number;
+  provider: string;
+  notes: string | null;
+}
+
+export function extractReceiptWithAI(receipt: File) {
+  const form = new FormData();
+  form.append("receipt", receipt);
+  return apiFetch<ReceiptExtractionResponse>("/api/v1/ai/extract-receipt", {
+    method: "POST",
+    body: form,
+  });
+}
+
 export async function openAttachmentInNewTab(downloadUrl: string): Promise<void> {
   const apiBase = import.meta.env.VITE_API_BASE_URL ?? "";
   const headers = new Headers();
