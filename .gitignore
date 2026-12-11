@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Node / Vite frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+.env.local
+.env.*.local
