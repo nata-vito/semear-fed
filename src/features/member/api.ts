@@ -5,6 +5,9 @@ export interface FinanceCategory {
   name: string;
   kind: "INCOME" | "EXPENSE";
   is_system: boolean;
+  is_active: boolean;
+  subject_to_tithe_of_tithes: boolean;
+  sort_order: number;
 }
 
 export interface AttachmentItem {

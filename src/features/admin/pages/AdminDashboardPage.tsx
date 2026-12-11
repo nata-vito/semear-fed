@@ -4,12 +4,15 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   BarChart3,
+  CalendarRange,
   FileSpreadsheet,
   LogOut,
   Settings,
   ShieldCheck,
+  Tag,
   Ticket,
   User,
+  Users,
 } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import {
@@ -146,7 +149,7 @@ export function AdminDashboardPage() {
         </section>
 
         {/* Quick Navigation Modules */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <Link to="/admin/entradas" className="block">
             <Card className="h-full space-y-2 hover:border-[var(--brand-primary)] transition">
               <div className="flex items-center justify-between">
@@ -157,7 +160,7 @@ export function AdminDashboardPage() {
               </div>
               <h2 className="font-semibold text-slate-900">Entradas & Conferência</h2>
               <p className="text-xs text-slate-600">
-                Validar comprovantes de membros e lançar dízimos/ofertas (por membro ou geral).
+                Validar comprovantes (individual ou em lote) e lançar dízimos/ofertas.
               </p>
             </Card>
           </Link>
@@ -177,7 +180,37 @@ export function AdminDashboardPage() {
               <FileSpreadsheet className="h-6 w-6 text-[var(--brand-primary)]" />
               <h2 className="font-semibold text-slate-900">Balancete Mensal</h2>
               <p className="text-xs text-slate-600">
-                Demonstrativo consolidado, fechamento do mês e exportação CSV/PDF.
+                Demonstrativo mensal, Dízimo dos Dízimos, fechamento e CSV/PDF.
+              </p>
+            </Card>
+          </Link>
+
+          <Link to="/admin/balancete-anual" className="block">
+            <Card className="h-full space-y-2 hover:border-[var(--brand-primary)] transition">
+              <CalendarRange className="h-6 w-6 text-indigo-600" />
+              <h2 className="font-semibold text-slate-900">Balancete Anual</h2>
+              <p className="text-xs text-slate-600">
+                Consolidado dos 12 meses, matriz por categoria e Dízimo dos Dízimos.
+              </p>
+            </Card>
+          </Link>
+
+          <Link to="/admin/membros" className="block">
+            <Card className="h-full space-y-2 hover:border-[var(--brand-primary)] transition">
+              <Users className="h-6 w-6 text-[var(--brand-primary)]" />
+              <h2 className="font-semibold text-slate-900">Membros & Relatórios</h2>
+              <p className="text-xs text-slate-600">
+                Pesquisar membros por nome e emitir extrato/evolução individual.
+              </p>
+            </Card>
+          </Link>
+
+          <Link to="/admin/categorias" className="block">
+            <Card className="h-full space-y-2 hover:border-[var(--brand-primary)] transition">
+              <Tag className="h-6 w-6 text-[var(--brand-accent)]" />
+              <h2 className="font-semibold text-slate-900">Categorias Dinâmicas</h2>
+              <p className="text-xs text-slate-600">
+                Criar/editar categorias de entradas, saídas e regra de Dízimo dos Dízimos.
               </p>
             </Card>
           </Link>

@@ -1,4 +1,9 @@
-import type { AttachmentItem, FinanceCategory } from "@/features/member/api";
+import type {
+  AttachmentItem,
+  ContributionItem,
+  FinanceCategory,
+  MemberEvolutionResponse,
+} from "@/features/member/api";
 import { apiFetch, getActiveTenantDomain } from "@/shared/api/client";
 
 export interface ChurchMemberItem {
@@ -8,6 +13,12 @@ export interface ChurchMemberItem {
   phone: string | null;
   congregation: string | null;
   role: string;
+}
+
+export interface MemberReportResponse {
+  member: ChurchMemberItem;
+  evolution: MemberEvolutionResponse;
+  contributions: ContributionItem[];
 }
 
 export interface AdminTransactionItem {
@@ -29,9 +40,24 @@ export interface AdminTransactionItem {
   attachments: AttachmentItem[];
 }
 
+export interface BatchApproveInflowsResponse {
+  confirmed_count: number;
+  confirmed_total: string;
+  skipped_closed_period_count: number;
+}
+
 export interface BalanceSheetCategoryLine {
   category_name: string;
   total: string;
+}
+
+export interface TitheOfTithesSummary {
+  enabled: boolean;
+  rate: string;
+  base_amount: string;
+  calculated_amount: string;
+  transferred_amount: string;
+  remaining_amount: string;
 }
 
 export interface BalanceSheetResponse {
@@ -46,6 +72,35 @@ export interface BalanceSheetResponse {
   is_closed: boolean;
   closed_at: string | null;
   closing_notes: string | null;
+  tithe_of_tithes: TitheOfTithesSummary;
+  income_by_category: BalanceSheetCategoryLine[];
+  expense_by_category: BalanceSheetCategoryLine[];
+}
+
+export interface AnnualMonthSummary {
+  month: number;
+  label: string;
+  income_total: string;
+  expense_total: string;
+  net_balance: string;
+  tithe_of_tithes_base: string;
+  tithe_of_tithes_amount: string;
+  is_closed: boolean;
+}
+
+export interface AnnualBalanceSheetResponse {
+  year: number;
+  opening_balance: string;
+  total_income: string;
+  total_expense: string;
+  closing_balance: string;
+  tithe_of_tithes_enabled: boolean;
+  tithe_of_tithes_base_total: string;
+  tithe_of_tithes_calculated_total: string;
+  tithe_of_tithes_transferred_total: string;
+  tithe_of_tithes_remaining_total: string;
+  closed_months_count: number;
+  monthly_breakdown: AnnualMonthSummary[];
   income_by_category: BalanceSheetCategoryLine[];
   expense_by_category: BalanceSheetCategoryLine[];
 }
@@ -73,19 +128,64 @@ export function listCategories(kind?: "INCOME" | "EXPENSE") {
   return apiFetch<FinanceCategory[]>(`/api/v1/finance/categories${qs}`);
 }
 
-export function listChurchMembers() {
-  return apiFetch<ChurchMemberItem[]>("/api/v1/finance/admin/members");
+export function listAdminCategories(kind?: "INCOME" | "EXPENSE", includeInactive = true) {
+  const sp = new URLSearchParams();
+  if (kind) sp.set("kind", kind);
+  sp.set("include_inactive", String(includeInactive));
+  return apiFetch<FinanceCategory[]>(`/api/v1/finance/admin/categories?${sp.toString()}`);
+}
+
+export function createCategory(payload: {
+  name: string;
+  kind: "INCOME" | "EXPENSE";
+  subject_to_tithe_of_tithes?: boolean;
+  sort_order?: number;
+}) {
+  return apiFetch<FinanceCategory>("/api/v1/finance/admin/categories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCategory(
+  categoryId: string,
+  payload: {
+    name?: string;
+    subject_to_tithe_of_tithes?: boolean;
+    sort_order?: number;
+    is_active?: boolean;
+  }
+) {
+  return apiFetch<FinanceCategory>(`/api/v1/finance/admin/categories/${categoryId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listChurchMembers(search?: string, limit = 50) {
+  const sp = new URLSearchParams();
+  if (search && search.trim()) sp.set("search", search.trim());
+  sp.set("limit", String(limit));
+  return apiFetch<ChurchMemberItem[]>(`/api/v1/finance/admin/members?${sp.toString()}`);
+}
+
+export function getMemberReport(userId: string, year: number) {
+  return apiFetch<MemberReportResponse>(
+    `/api/v1/finance/admin/members/${userId}/report?year=${year}`
+  );
 }
 
 export function listAdminInflows(params: {
   year?: number;
   month?: number;
   status?: string;
+  search?: string;
 }) {
   const sp = new URLSearchParams();
   if (params.year) sp.set("year", String(params.year));
   if (params.month) sp.set("month", String(params.month));
   if (params.status) sp.set("status", params.status);
+  if (params.search && params.search.trim()) sp.set("search", params.search.trim());
   const qs = sp.toString() ? `?${sp.toString()}` : "";
   return apiFetch<AdminTransactionItem[]>(`/api/v1/finance/admin/inflows${qs}`);
 }
@@ -125,6 +225,22 @@ export function reviewAdminInflow(
 ) {
   return apiFetch<AdminTransactionItem>(
     `/api/v1/finance/admin/inflows/${transactionId}/review`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function batchApproveInflows(payload: {
+  mode: "SELECTED" | "FILTERED";
+  transaction_ids?: string[];
+  year?: number;
+  month?: number;
+  search?: string;
+}) {
+  return apiFetch<BatchApproveInflowsResponse>(
+    "/api/v1/finance/admin/inflows/review-batch",
     {
       method: "POST",
       body: JSON.stringify(payload),
@@ -182,29 +298,62 @@ export function closeBalanceSheetMonth(payload: {
   });
 }
 
-export async function downloadBalanceSheetCsv(year: number, month: number): Promise<void> {
+export function createTitheTransfer(payload: {
+  year: number;
+  month: number;
+  amount?: string;
+  payment_method?: string;
+  description?: string;
+}) {
+  return apiFetch<AdminTransactionItem>(
+    "/api/v1/finance/admin/balance-sheet/tithe-transfer",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+async function downloadCsv(path: string, filename: string): Promise<void> {
   const apiBase = import.meta.env.VITE_API_BASE_URL ?? "";
   const headers = new Headers();
   const activeDomain = getActiveTenantDomain();
   if (activeDomain) {
     headers.set("X-Tenant-Domain", activeDomain);
   }
-  const resp = await fetch(
-    `${apiBase}/api/v1/finance/admin/balance-sheet/export?year=${year}&month=${month}`,
-    { headers, credentials: "include" }
-  );
+  const resp = await fetch(`${apiBase}${path}`, { headers, credentials: "include" });
   if (!resp.ok) {
-    throw new Error("Não foi possível exportar o balancete.");
+    throw new Error("Não foi possível exportar o arquivo CSV.");
   }
   const blob = await resp.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `balancete_${year}_${String(month).padStart(2, "0")}.csv`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function downloadBalanceSheetCsv(year: number, month: number): Promise<void> {
+  return downloadCsv(
+    `/api/v1/finance/admin/balance-sheet/export?year=${year}&month=${month}`,
+    `balancete_${year}_${String(month).padStart(2, "0")}.csv`
+  );
+}
+
+export function getAnnualBalanceSheet(year: number) {
+  return apiFetch<AnnualBalanceSheetResponse>(
+    `/api/v1/finance/admin/balance-sheet/annual?year=${year}`
+  );
+}
+
+export function downloadAnnualBalanceSheetCsv(year: number): Promise<void> {
+  return downloadCsv(
+    `/api/v1/finance/admin/balance-sheet/annual/export?year=${year}`,
+    `balancete_anual_${year}.csv`
+  );
 }
 
 export function getChurchEvolution(year: number) {
@@ -235,6 +384,8 @@ export function updateChurchBranding(payload: {
   primary_color?: string;
   secondary_color?: string;
   accent_color?: string;
+  tithe_of_tithes_enabled?: boolean;
+  tithe_of_tithes_rate?: string;
 }) {
   return apiFetch("/api/v1/tenants/me/branding", {
     method: "PATCH",

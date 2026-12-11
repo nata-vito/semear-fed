@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   ArrowLeft,
+  CalendarRange,
   Download,
   Lock,
   Printer,
-  AlertTriangle,
+  Send,
 } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import {
   closeBalanceSheetMonth,
+  createTitheTransfer,
   downloadBalanceSheetCsv,
   getBalanceSheet,
 } from "@/features/admin/api";
@@ -54,6 +57,17 @@ export function AdminBalanceSheetPage() {
     onSuccess: () => {
       setNotes("");
       queryClient.invalidateQueries({ queryKey: ["balance-sheet", year, month] });
+      queryClient.invalidateQueries({ queryKey: ["annual-balance-sheet", year] });
+    },
+  });
+
+  const titheTransferMutation = useMutation({
+    mutationFn: () => createTitheTransfer({ year, month }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["balance-sheet", year, month] });
+      queryClient.invalidateQueries({ queryKey: ["annual-balance-sheet", year] });
+      queryClient.invalidateQueries({ queryKey: ["admin-outflows"] });
+      queryClient.invalidateQueries({ queryKey: ["church-evolution"] });
     },
   });
 
@@ -79,6 +93,12 @@ export function AdminBalanceSheetPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Link to="/admin/balancete-anual">
+              <Button variant="outline">
+                <CalendarRange className="h-4 w-4" />
+                Balancete Anual
+              </Button>
+            </Link>
             <select
               aria-label="Mês"
               value={month}
@@ -182,6 +202,71 @@ export function AdminBalanceSheetPage() {
                 </div>
               </div>
 
+              {sheet.tithe_of_tithes.enabled && (
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-indigo-950">
+                        Dízimo dos Dízimos ({Number(sheet.tithe_of_tithes.rate)}%)
+                      </h3>
+                      <p className="text-xs text-indigo-800">
+                        Calculado sobre as categorias de entrada marcadas para repasse.
+                      </p>
+                    </div>
+                    {!sheet.is_closed &&
+                      Number(sheet.tithe_of_tithes.remaining_amount) > 0 && (
+                        <Button
+                          onClick={() => titheTransferMutation.mutate()}
+                          disabled={titheTransferMutation.isPending}
+                          className="print:hidden"
+                        >
+                          <Send className="h-4 w-4" />
+                          {titheTransferMutation.isPending
+                            ? "Lançando..."
+                            : `Lançar Repasse (${formatBRL(
+                                sheet.tithe_of_tithes.remaining_amount
+                              )})`}
+                        </Button>
+                      )}
+                  </div>
+
+                  {titheTransferMutation.isError && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">
+                      {titheTransferMutation.error instanceof ApiError
+                        ? titheTransferMutation.error.message
+                        : "Erro ao lançar repasse."}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="rounded-xl bg-white p-2.5 border border-indigo-100">
+                      <span className="text-slate-500 block">Base de Cálculo</span>
+                      <strong className="text-sm text-slate-900">
+                        {formatBRL(sheet.tithe_of_tithes.base_amount)}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl bg-white p-2.5 border border-indigo-100">
+                      <span className="text-slate-500 block">Valor Apurado</span>
+                      <strong className="text-sm text-indigo-900">
+                        {formatBRL(sheet.tithe_of_tithes.calculated_amount)}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl bg-white p-2.5 border border-indigo-100">
+                      <span className="text-slate-500 block">Já Repassado</span>
+                      <strong className="text-sm text-emerald-700">
+                        {formatBRL(sheet.tithe_of_tithes.transferred_amount)}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl bg-white p-2.5 border border-indigo-100">
+                      <span className="text-slate-500 block">A Repassar</span>
+                      <strong className="text-sm text-amber-700">
+                        {formatBRL(sheet.tithe_of_tithes.remaining_amount)}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
                 <div className="space-y-2">
                   <h3 className="text-sm font-semibold text-emerald-800 border-b border-slate-200 pb-1.5">
@@ -238,8 +323,8 @@ export function AdminBalanceSheetPage() {
                   Fechar Balancete de {MONTHS[month - 1]}/{year}
                 </div>
                 <p className="text-xs text-slate-600">
-                  Ao fechar o mês, o saldo oficial fica congelado e novos lançamentos
-                  retroativos nesta competência são bloqueados.
+                  Ao fechar o mês, o saldo oficial e a apuração de Dízimo dos Dízimos
+                  ficam congelados, bloqueando alterações retroativas.
                 </p>
                 {closeMutation.isError && (
                   <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">

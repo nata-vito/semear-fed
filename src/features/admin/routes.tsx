@@ -21,6 +21,21 @@ const AdminBalanceSheetPage = lazy(() =>
     default: m.AdminBalanceSheetPage,
   }))
 );
+const AdminAnnualBalanceSheetPage = lazy(() =>
+  import("./pages/AdminAnnualBalanceSheetPage").then((m) => ({
+    default: m.AdminAnnualBalanceSheetPage,
+  }))
+);
+const AdminCategoriesPage = lazy(() =>
+  import("./pages/AdminCategoriesPage").then((m) => ({
+    default: m.AdminCategoriesPage,
+  }))
+);
+const AdminMembersPage = lazy(() =>
+  import("./pages/AdminMembersPage").then((m) => ({
+    default: m.AdminMembersPage,
+  }))
+);
 const AdminSettingsPage = lazy(() =>
   import("./pages/AdminSettingsPage").then((m) => ({
     default: m.AdminSettingsPage,
@@ -32,5 +47,8 @@ export const adminRoutes: RouteObject[] = [
   { path: "/admin/entradas", element: <AdminInflowsPage /> },
   { path: "/admin/saidas", element: <AdminOutflowsPage /> },
   { path: "/admin/balancete", element: <AdminBalanceSheetPage /> },
+  { path: "/admin/balancete-anual", element: <AdminAnnualBalanceSheetPage /> },
+  { path: "/admin/categorias", element: <AdminCategoriesPage /> },
+  { path: "/admin/membros", element: <AdminMembersPage /> },
   { path: "/admin/configuracoes", element: <AdminSettingsPage /> },
 ];

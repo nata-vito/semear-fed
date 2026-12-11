@@ -37,12 +37,14 @@ export function AdminSettingsPage() {
 
   const isAdmin = session?.role === "CHURCH_ADMIN";
 
-  // Branding state
+  // Branding & Financial rules state
   const [name, setName] = useState(config.name);
   const [logoUrl, setLogoUrl] = useState(config.theme.logo_url ?? "");
   const [primaryColor, setPrimaryColor] = useState(config.theme.primary_color);
   const [secondaryColor, setSecondaryColor] = useState(config.theme.secondary_color);
   const [accentColor, setAccentColor] = useState(config.theme.accent_color);
+  const [titheEnabled, setTitheEnabled] = useState(config.tithe_of_tithes_enabled);
+  const [titheRate, setTitheRate] = useState(config.tithe_of_tithes_rate);
   const [brandingSaved, setBrandingSaved] = useState(false);
 
   // API Key state
@@ -61,6 +63,8 @@ export function AdminSettingsPage() {
     setPrimaryColor(config.theme.primary_color);
     setSecondaryColor(config.theme.secondary_color);
     setAccentColor(config.theme.accent_color);
+    setTitheEnabled(config.tithe_of_tithes_enabled);
+    setTitheRate(config.tithe_of_tithes_rate);
   }, [config]);
 
   const { data: apiKeys, isLoading: keysLoading } = useQuery({
@@ -74,6 +78,8 @@ export function AdminSettingsPage() {
     onSuccess: () => {
       setBrandingSaved(true);
       queryClient.invalidateQueries({ queryKey: ["public-tenant-config"] });
+      queryClient.invalidateQueries({ queryKey: ["balance-sheet"] });
+      queryClient.invalidateQueries({ queryKey: ["annual-balance-sheet"] });
       setTimeout(() => setBrandingSaved(false), 3000);
     },
   });
@@ -112,6 +118,8 @@ export function AdminSettingsPage() {
       primary_color: primaryColor,
       secondary_color: secondaryColor,
       accent_color: accentColor,
+      tithe_of_tithes_enabled: titheEnabled,
+      tithe_of_tithes_rate: titheRate,
     });
   };
 
@@ -212,6 +220,40 @@ export function AdminSettingsPage() {
                   className="h-9 w-12 cursor-pointer rounded border border-slate-300 bg-white"
                 />
               </label>
+            </div>
+
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={titheEnabled}
+                    onChange={(e) => setTitheEnabled(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--brand-primary)]"
+                  />
+                  Calcular Dízimo dos Dízimos nos Balancetes
+                </label>
+                {titheEnabled && (
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="tithe-rate" className="text-xs font-medium text-slate-700">
+                      Percentual (%):
+                    </label>
+                    <input
+                      id="tithe-rate"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      value={titheRate}
+                      onChange={(e) => setTitheRate(e.target.value)}
+                      className="h-9 w-24 rounded-lg border border-slate-300 bg-white px-2.5 text-sm"
+                    />
+                  </div>
+                )}
+              </div>
+              <p className="text-xs text-slate-600">
+                Meses já fechados mantêm a taxa histórica registrada na época do fechamento.
+              </p>
             </div>
 
             <div className="flex justify-end">

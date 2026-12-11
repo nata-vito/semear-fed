@@ -3,18 +3,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Check,
+  CheckCheck,
   ExternalLink,
   PlusCircle,
+  Search,
   X,
 } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import {
+  batchApproveInflows,
   createAdminInflow,
   listAdminInflows,
   listCategories,
-  listChurchMembers,
   reviewAdminInflow,
 } from "@/features/admin/api";
+import { MemberCombobox } from "@/features/admin/components/MemberCombobox";
 import { formatBRL, openAttachmentInNewTab } from "@/features/member/api";
 import { ApiError } from "@/shared/api/client";
 import { useAuth } from "@/shared/auth/AuthContext";
@@ -34,9 +37,16 @@ export function AdminInflowsPage() {
 
   const [statusTab, setStatusTab] = useState<StatusTab>("PENDING");
   const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
 
-  // Manual inflow form (on behalf of a specific member or anonymous)
+  // Batch selection & confirmation modal
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchModalMode, setBatchModalMode] = useState<"SELECTED" | "FILTERED" | null>(null);
+  const [batchFeedback, setBatchFeedback] = useState<string | null>(null);
+
+  // Manual inflow form
   const [showNewForm, setShowNewForm] = useState(false);
   const [categoryId, setCategoryId] = useState("");
   const [memberUserId, setMemberUserId] = useState("");
@@ -48,24 +58,28 @@ export function AdminInflowsPage() {
 
   const isAdmin = session?.role === "CHURCH_ADMIN";
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchInput), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [statusTab, selectedYear, debouncedSearch]);
+
   const { data: categories } = useQuery({
     queryKey: ["categories", "INCOME"],
     queryFn: () => listCategories("INCOME"),
     enabled: isAdmin,
   });
 
-  const { data: members } = useQuery({
-    queryKey: ["admin-church-members"],
-    queryFn: listChurchMembers,
-    enabled: isAdmin,
-  });
-
   const { data: inflows, isLoading } = useQuery({
-    queryKey: ["admin-inflows", selectedYear, statusTab],
+    queryKey: ["admin-inflows", selectedYear, statusTab, debouncedSearch],
     queryFn: () =>
       listAdminInflows({
         year: selectedYear,
         status: statusTab || undefined,
+        search: debouncedSearch || undefined,
       }),
     enabled: isAdmin,
   });
@@ -75,6 +89,13 @@ export function AdminInflowsPage() {
       setCategoryId(categories[0].category_id);
     }
   }, [categories, categoryId]);
+
+  const invalidateFinanceQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ["admin-inflows"] });
+    queryClient.invalidateQueries({ queryKey: ["church-evolution"] });
+    queryClient.invalidateQueries({ queryKey: ["balance-sheet"] });
+    queryClient.invalidateQueries({ queryKey: ["annual-balance-sheet"] });
+  };
 
   const reviewMutation = useMutation({
     mutationFn: ({
@@ -89,10 +110,22 @@ export function AdminInflowsPage() {
         rejection_reason:
           decision === "REJECTED" ? rejectReasons[txId] || undefined : undefined,
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin-inflows"] });
-      queryClient.invalidateQueries({ queryKey: ["church-evolution"] });
-      queryClient.invalidateQueries({ queryKey: ["balance-sheet"] });
+    onSuccess: invalidateFinanceQueries,
+  });
+
+  const batchMutation = useMutation({
+    mutationFn: batchApproveInflows,
+    onSuccess: (res) => {
+      setBatchModalMode(null);
+      setSelectedIds([]);
+      const skippedMsg =
+        res.skipped_closed_period_count > 0
+          ? ` (${res.skipped_closed_period_count} ignorado(s) por pertencerem a mês fechado)`
+          : "";
+      setBatchFeedback(
+        `${res.confirmed_count} lançamento(s) confirmado(s), somando ${formatBRL(res.confirmed_total)}${skippedMsg}.`
+      );
+      invalidateFinanceQueries();
     },
   });
 
@@ -105,15 +138,26 @@ export function AdminInflowsPage() {
       setMemberUserId("");
       setReceiptFile(null);
       setStatusTab("CONFIRMED");
-      queryClient.invalidateQueries({ queryKey: ["admin-inflows"] });
-      queryClient.invalidateQueries({ queryKey: ["church-evolution"] });
-      queryClient.invalidateQueries({ queryKey: ["balance-sheet"] });
+      invalidateFinanceQueries();
     },
   });
 
   if (authLoading) return null;
   if (!session) return <Navigate to="/" replace />;
   if (!isAdmin) return <Navigate to="/membro" replace />;
+
+  const pendingInflows = inflows?.filter((tx) => tx.status === "PENDING") ?? [];
+  const modalTargets =
+    batchModalMode === "SELECTED"
+      ? pendingInflows.filter((tx) => selectedIds.includes(tx.transaction_id))
+      : pendingInflows;
+  const modalTotal = modalTargets.reduce((sum, tx) => sum + Number(tx.amount), 0);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   const handleCreateSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -127,6 +171,22 @@ export function AdminInflowsPage() {
       description: description.trim() || undefined,
       receipt: receiptFile,
     });
+  };
+
+  const handleConfirmBatch = () => {
+    if (!batchModalMode) return;
+    if (batchModalMode === "SELECTED") {
+      batchMutation.mutate({
+        mode: "SELECTED",
+        transaction_ids: selectedIds,
+      });
+    } else {
+      batchMutation.mutate({
+        mode: "FILTERED",
+        year: selectedYear,
+        search: debouncedSearch || undefined,
+      });
+    }
   };
 
   return (
@@ -159,8 +219,8 @@ export function AdminInflowsPage() {
                 Registrar Entrada Manual (Confirmada)
               </h2>
               <p className="text-xs text-slate-600">
-                Você pode vincular este lançamento a um membro específico (aparecerá no
-                extrato dele) ou deixar como oferta geral/anônima.
+                Busque o membro pelo nome para vincular ao extrato dele ou deixe como
+                oferta geral/anônima.
               </p>
             </div>
 
@@ -174,23 +234,11 @@ export function AdminInflowsPage() {
 
             <form onSubmit={handleCreateSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">
-                    Membro (opcional)
-                  </label>
-                  <select
-                    value={memberUserId}
-                    onChange={(e) => setMemberUserId(e.target.value)}
-                    className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm"
-                  >
-                    <option value="">Anônimo / Oferta Geral de Culto</option>
-                    {members?.map((m) => (
-                      <option key={m.user_id} value={m.user_id}>
-                        {m.full_name} ({m.email})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <MemberCombobox
+                  value={memberUserId}
+                  onChange={(uid) => setMemberUserId(uid)}
+                  allowAnonymous
+                />
 
                 <div className="space-y-1.5">
                   <label className="block text-sm font-medium text-slate-700">
@@ -278,40 +326,92 @@ export function AdminInflowsPage() {
           </Card>
         )}
 
-        {/* Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["PENDING", "Pendentes"],
-                ["CONFIRMED", "Confirmadas"],
-                ["REJECTED", "Rejeitadas"],
-                ["", "Todas"],
-              ] as [StatusTab, string][]
-            ).map(([tab, label]) => (
-              <Button
-                key={label}
-                variant={statusTab === tab ? "primary" : "outline"}
-                onClick={() => setStatusTab(tab)}
+        {/* Filter & Search Bar */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["PENDING", "Pendentes"],
+                  ["CONFIRMED", "Confirmadas"],
+                  ["REJECTED", "Rejeitadas"],
+                  ["", "Todas"],
+                ] as [StatusTab, string][]
+              ).map(([tab, label]) => (
+                <Button
+                  key={label}
+                  variant={statusTab === tab ? "primary" : "outline"}
+                  onClick={() => setStatusTab(tab)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Buscar por membro ou descrição..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="h-10 w-64 rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm"
+                />
+              </div>
+
+              <select
+                aria-label="Selecionar ano"
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+                className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm"
               >
-                {label}
-              </Button>
-            ))}
+                {[currentYear, currentYear - 1, currentYear - 2].map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <select
-            aria-label="Selecionar ano"
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm"
-          >
-            {[currentYear, currentYear - 1, currentYear - 2].map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          {statusTab === "PENDING" && pendingInflows.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+              <span className="text-sm text-slate-700">
+                <strong>{pendingInflows.length}</strong> lançamento(s) pendente(s) no filtro atual
+                {selectedIds.length > 0 && ` • ${selectedIds.length} selecionado(s)`}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {selectedIds.length > 0 && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setBatchModalMode("SELECTED")}
+                  >
+                    <Check className="h-4 w-4" />
+                    Aprovar Selecionados ({selectedIds.length})
+                  </Button>
+                )}
+                <Button onClick={() => setBatchModalMode("FILTERED")}>
+                  <CheckCheck className="h-4 w-4" />
+                  Aprovar Todos os Pendentes
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
+
+        {batchFeedback && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800 flex items-center justify-between gap-2">
+            <span>{batchFeedback}</span>
+            <button
+              type="button"
+              onClick={() => setBatchFeedback(null)}
+              className="text-xs underline cursor-pointer"
+            >
+              Fechar
+            </button>
+          </div>
+        )}
 
         {reviewMutation.isError && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
@@ -332,41 +432,59 @@ export function AdminInflowsPage() {
             {inflows.map((tx) => (
               <Card key={tx.transaction_id} className="space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-slate-900">
-                        {tx.category_name}
-                      </span>
-                      <Badge
-                        variant={
-                          tx.status === "CONFIRMED"
-                            ? "success"
-                            : tx.status === "REJECTED"
-                              ? "danger"
-                              : "warning"
-                        }
-                      >
-                        {tx.status === "PENDING"
-                          ? "Aguardando conferência"
-                          : tx.status === "CONFIRMED"
-                            ? "Confirmado"
-                            : "Rejeitado"}
-                      </Badge>
+                  <div className="flex items-start gap-3">
+                    {tx.status === "PENDING" && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Selecionar ${tx.category_name}`}
+                        checked={selectedIds.includes(tx.transaction_id)}
+                        onChange={() => toggleSelect(tx.transaction_id)}
+                        className="mt-1 h-4 w-4 rounded border-slate-300 accent-[var(--brand-primary)] cursor-pointer"
+                      />
+                    )}
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900">
+                          {tx.category_name}
+                        </span>
+                        <Badge
+                          variant={
+                            tx.status === "CONFIRMED"
+                              ? "success"
+                              : tx.status === "REJECTED"
+                                ? "danger"
+                                : "warning"
+                          }
+                        >
+                          {tx.status === "PENDING"
+                            ? "Aguardando conferência"
+                            : tx.status === "CONFIRMED"
+                              ? "Confirmado"
+                              : "Rejeitado"}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-slate-700 mt-0.5">
+                        {tx.member_name ? (
+                          <>
+                            Membro:{" "}
+                            <Link
+                              to={`/admin/membros?id=${tx.member_user_id}`}
+                              className="font-semibold hover:underline text-[var(--brand-primary)]"
+                            >
+                              {tx.member_name}
+                            </Link>{" "}
+                            ({tx.member_email})
+                          </>
+                        ) : (
+                          <span className="text-slate-500">Oferta Geral / Anônima</span>
+                        )}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {new Date(`${tx.competence_date}T00:00:00`).toLocaleDateString("pt-BR")} •{" "}
+                        {tx.payment_method}
+                        {tx.description ? ` • ${tx.description}` : ""}
+                      </p>
                     </div>
-                    <p className="text-sm text-slate-700 mt-0.5">
-                      {tx.member_name ? (
-                        <>
-                          Membro: <strong>{tx.member_name}</strong> ({tx.member_email})
-                        </>
-                      ) : (
-                        <span className="text-slate-500">Oferta Geral / Anônima</span>
-                      )}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {new Date(`${tx.competence_date}T00:00:00`).toLocaleDateString("pt-BR")} •{" "}
-                      {tx.payment_method}
-                      {tx.description ? ` • ${tx.description}` : ""}
-                    </p>
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -439,6 +557,49 @@ export function AdminInflowsPage() {
           </div>
         )}
       </div>
+
+      {/* Confirmation Modal for Batch Approval */}
+      {batchModalMode && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <Card className="w-full max-w-md space-y-4">
+            <h2 className="text-lg font-bold text-slate-900">
+              Confirmar Aprovação em Lote
+            </h2>
+            <p className="text-sm text-slate-600">
+              Você está prestes a confirmar{" "}
+              <strong>{modalTargets.length} lançamento(s)</strong>, totalizando{" "}
+              <strong className="text-emerald-700">{formatBRL(modalTotal)}</strong>.
+            </p>
+            <p className="text-xs text-slate-500">
+              Lançamentos de meses com balancete já fechado serão ignorados
+              automaticamente.
+            </p>
+            {batchMutation.isError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                {batchMutation.error instanceof ApiError
+                  ? batchMutation.error.message
+                  : "Erro na aprovação em lote."}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                onClick={() => setBatchModalMode(null)}
+                disabled={batchMutation.isPending}
+              >
+                Cancelar
+              </Button>
+              <Button
+                onClick={handleConfirmBatch}
+                disabled={batchMutation.isPending || modalTargets.length === 0}
+              >
+                <CheckCheck className="h-4 w-4" />
+                {batchMutation.isPending ? "Aprovando..." : "Confirmar Tudo"}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </main>
   );
 }

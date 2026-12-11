@@ -16,6 +16,8 @@ export interface PublicTenantConfig {
   slug: string;
   domain: string;
   is_platform_default: boolean;
+  tithe_of_tithes_enabled: boolean;
+  tithe_of_tithes_rate: string;
   theme: TenantTheme;
 }
 
@@ -25,6 +27,8 @@ const DEFAULT_CONFIG: PublicTenantConfig = {
   slug: "semear",
   domain: typeof window !== "undefined" ? window.location.hostname : "localhost",
   is_platform_default: true,
+  tithe_of_tithes_enabled: true,
+  tithe_of_tithes_rate: "10.00",
   theme: {
     primary_color: "#1E40AF",
     secondary_color: "#0F172A",
