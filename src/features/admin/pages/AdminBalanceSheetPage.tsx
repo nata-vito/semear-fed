@@ -15,6 +15,7 @@ import {
   createTitheTransfer,
   downloadBalanceSheetCsv,
   getBalanceSheet,
+  listCongregations,
 } from "@/features/admin/api";
 import { formatBRL } from "@/features/member/api";
 import { ApiError } from "@/shared/api/client";
@@ -37,13 +38,21 @@ export function AdminBalanceSheetPage() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
+  const [selectedCongregation, setSelectedCongregation] = useState("");
   const [notes, setNotes] = useState("");
 
   const isAdmin = session?.role === "CHURCH_ADMIN";
 
+  const { data: congregations } = useQuery({
+    queryKey: ["admin-congregations"],
+    queryFn: listCongregations,
+    enabled: isAdmin,
+  });
+
   const { data: sheet, isLoading } = useQuery({
-    queryKey: ["balance-sheet", year, month],
-    queryFn: () => getBalanceSheet(year, month),
+    queryKey: ["balance-sheet", year, month, selectedCongregation],
+    queryFn: () =>
+      getBalanceSheet(year, month, selectedCongregation || undefined),
     enabled: isAdmin,
   });
 
@@ -93,6 +102,21 @@ export function AdminBalanceSheetPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {congregations && congregations.length > 0 && (
+              <select
+                aria-label="Congregação"
+                value={selectedCongregation}
+                onChange={(e) => setSelectedCongregation(e.target.value)}
+                className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm"
+              >
+                <option value="">Todas (Consolidado)</option>
+                {congregations.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            )}
             <Link to="/admin/balancete-anual">
               <Button variant="outline">
                 <CalendarRange className="h-4 w-4" />

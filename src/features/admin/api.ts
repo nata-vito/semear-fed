@@ -1,4 +1,5 @@
 import type {
+  AnnualReceiptResponse,
   AttachmentItem,
   ContributionItem,
   FinanceCategory,
@@ -32,8 +33,9 @@ export interface AdminTransactionItem {
   amount: string;
   competence_date: string;
   payment_method: string;
-  status: "PENDING" | "CONFIRMED" | "REJECTED";
+  status: "PENDING" | "CONFIRMED" | "REJECTED" | "REVERSED";
   description: string | null;
+  congregation?: string | null;
   rejection_reason: string | null;
   reviewed_at: string | null;
   created_at: string;
@@ -63,6 +65,7 @@ export interface TitheOfTithesSummary {
 export interface BalanceSheetResponse {
   year: number;
   month: number;
+  congregation?: string | null;
   opening_balance: string;
   total_income: string;
   total_expense: string;
@@ -140,6 +143,7 @@ export function createCategory(payload: {
   kind: "INCOME" | "EXPENSE";
   subject_to_tithe_of_tithes?: boolean;
   sort_order?: number;
+  monthly_budget_limit?: string | null;
 }) {
   return apiFetch<FinanceCategory>("/api/v1/finance/admin/categories", {
     method: "POST",
@@ -154,6 +158,7 @@ export function updateCategory(
     subject_to_tithe_of_tithes?: boolean;
     sort_order?: number;
     is_active?: boolean;
+    monthly_budget_limit?: string | null;
   }
 ) {
   return apiFetch<FinanceCategory>(`/api/v1/finance/admin/categories/${categoryId}`, {
@@ -175,17 +180,55 @@ export function getMemberReport(userId: string, year: number) {
   );
 }
 
+export function updateChurchMember(
+  userId: string,
+  payload: {
+    phone?: string | null;
+    congregation?: string | null;
+    role?: "MEMBER" | "CHURCH_ADMIN";
+  }
+) {
+  return apiFetch<ChurchMemberItem>(`/api/v1/finance/admin/members/${userId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getMemberAnnualReceipt(userId: string, year: number) {
+  return apiFetch<AnnualReceiptResponse>(
+    `/api/v1/finance/admin/members/${userId}/annual-receipt?year=${year}`
+  );
+}
+
+export function listCongregations() {
+  return apiFetch<string[]>("/api/v1/finance/admin/congregations");
+}
+
+export function reverseTransaction(transactionId: string, reason: string) {
+  return apiFetch<AdminTransactionItem>(
+    `/api/v1/finance/admin/transactions/${transactionId}/reverse`,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }
+  );
+}
+
 export function listAdminInflows(params: {
   year?: number;
   month?: number;
   status?: string;
   search?: string;
+  congregation?: string;
 }) {
   const sp = new URLSearchParams();
   if (params.year) sp.set("year", String(params.year));
   if (params.month) sp.set("month", String(params.month));
   if (params.status) sp.set("status", params.status);
   if (params.search && params.search.trim()) sp.set("search", params.search.trim());
+  if (params.congregation && params.congregation.trim()) {
+    sp.set("congregation", params.congregation.trim());
+  }
   const qs = sp.toString() ? `?${sp.toString()}` : "";
   return apiFetch<AdminTransactionItem[]>(`/api/v1/finance/admin/inflows${qs}`);
 }
@@ -197,6 +240,7 @@ export function createAdminInflow(payload: {
   payment_method: string;
   member_user_id?: string;
   description?: string;
+  congregation?: string;
   receipt?: File | null;
 }) {
   const form = new FormData();
@@ -209,6 +253,9 @@ export function createAdminInflow(payload: {
   }
   if (payload.description) {
     form.append("description", payload.description);
+  }
+  if (payload.congregation) {
+    form.append("congregation", payload.congregation);
   }
   if (payload.receipt) {
     form.append("receipt", payload.receipt);
@@ -248,10 +295,17 @@ export function batchApproveInflows(payload: {
   );
 }
 
-export function listAdminOutflows(params: { year?: number; month?: number }) {
+export function listAdminOutflows(params: {
+  year?: number;
+  month?: number;
+  congregation?: string;
+}) {
   const sp = new URLSearchParams();
   if (params.year) sp.set("year", String(params.year));
   if (params.month) sp.set("month", String(params.month));
+  if (params.congregation && params.congregation.trim()) {
+    sp.set("congregation", params.congregation.trim());
+  }
   const qs = sp.toString() ? `?${sp.toString()}` : "";
   return apiFetch<AdminTransactionItem[]>(`/api/v1/finance/admin/outflows${qs}`);
 }
@@ -262,6 +316,7 @@ export function createAdminOutflow(payload: {
   competence_date: string;
   payment_method: string;
   description?: string;
+  congregation?: string;
   invoice?: File | null;
 }) {
   const form = new FormData();
@@ -272,6 +327,9 @@ export function createAdminOutflow(payload: {
   if (payload.description) {
     form.append("description", payload.description);
   }
+  if (payload.congregation) {
+    form.append("congregation", payload.congregation);
+  }
   if (payload.invoice) {
     form.append("invoice", payload.invoice);
   }
@@ -281,9 +339,17 @@ export function createAdminOutflow(payload: {
   });
 }
 
-export function getBalanceSheet(year: number, month: number) {
+export function getBalanceSheet(
+  year: number,
+  month: number,
+  congregation?: string
+) {
+  const sp = new URLSearchParams({ year: String(year), month: String(month) });
+  if (congregation && congregation.trim()) {
+    sp.set("congregation", congregation.trim());
+  }
   return apiFetch<BalanceSheetResponse>(
-    `/api/v1/finance/admin/balance-sheet?year=${year}&month=${month}`
+    `/api/v1/finance/admin/balance-sheet?${sp.toString()}`
   );
 }
 
@@ -502,5 +568,157 @@ export function triggerProactiveWhatsAppSummary(year?: number, month?: number) {
   return apiFetch<ProactiveSummaryResponse>(
     `/api/v1/whatsapp/admin/proactive-summary${qs ? `?${qs}` : ""}`,
     { method: "POST" }
+  );
+}
+
+// --- Wave 3: Governance, Budgets, Recurring Bills & Bank Reconciliation ---
+
+export interface RecurringBillItem {
+  bill_id: string;
+  category_id: string;
+  category_name: string;
+  title: string;
+  expected_amount: string;
+  due_day: number;
+  congregation: string | null;
+  payment_method: string;
+  notes: string | null;
+  is_active: boolean;
+  last_paid_year: number | null;
+  last_paid_month: number | null;
+  last_transaction_id: string | null;
+  period_status: "PAID" | "OVERDUE" | "DUE_SOON" | "UPCOMING";
+}
+
+export interface CategoryBudgetItem {
+  category_id: string;
+  category_name: string;
+  monthly_budget_limit: string | null;
+  spent_amount: string;
+  remaining_amount: string | null;
+  usage_percent: string;
+  alert_level: "OK" | "WARNING" | "EXCEEDED" | "UNLIMITED";
+}
+
+export interface BankStatementLineItem {
+  line_id: string;
+  posted_date: string;
+  amount: string;
+  description: string;
+  fit_id: string | null;
+  status: "UNMATCHED" | "SUGGESTED" | "RECONCILED" | "IGNORED";
+  matched_transaction_id: string | null;
+  match_score: number | null;
+  suggested_transaction_summary: string | null;
+  suggested_member_name: string | null;
+  suggested_tx_status: string | null;
+  reconciled_at: string | null;
+}
+
+export interface BankStatementImportSummary {
+  import_id: string;
+  filename: string;
+  file_format: string;
+  total_lines: number;
+  matched_lines: number;
+  created_at: string;
+}
+
+export interface BankStatementImportDetail {
+  summary: BankStatementImportSummary;
+  lines: BankStatementLineItem[];
+}
+
+export function listRecurringBills(year?: number, month?: number) {
+  const sp = new URLSearchParams();
+  if (year) sp.set("year", String(year));
+  if (month) sp.set("month", String(month));
+  const qs = sp.toString() ? `?${sp.toString()}` : "";
+  return apiFetch<RecurringBillItem[]>(`/api/v1/governance/recurring-bills${qs}`);
+}
+
+export function createRecurringBill(payload: {
+  category_id: string;
+  title: string;
+  expected_amount: string;
+  due_day: number;
+  congregation?: string;
+  payment_method?: string;
+  notes?: string;
+}) {
+  return apiFetch<RecurringBillItem>("/api/v1/governance/recurring-bills", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function payRecurringBill(
+  billId: string,
+  payload: { year: number; month: number; amount?: string }
+) {
+  return apiFetch<RecurringBillItem>(
+    `/api/v1/governance/recurring-bills/${billId}/pay`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function getExpenseBudgets(year?: number, month?: number) {
+  const sp = new URLSearchParams();
+  if (year) sp.set("year", String(year));
+  if (month) sp.set("month", String(month));
+  const qs = sp.toString() ? `?${sp.toString()}` : "";
+  return apiFetch<CategoryBudgetItem[]>(`/api/v1/governance/budgets${qs}`);
+}
+
+export function listBankImports() {
+  return apiFetch<BankStatementImportSummary[]>(
+    "/api/v1/governance/reconciliation/imports"
+  );
+}
+
+export function importBankStatement(file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return apiFetch<BankStatementImportDetail>(
+    "/api/v1/governance/reconciliation/import",
+    {
+      method: "POST",
+      body: form,
+    }
+  );
+}
+
+export function getBankImportDetail(importId: string) {
+  return apiFetch<BankStatementImportDetail>(
+    `/api/v1/governance/reconciliation/imports/${importId}`
+  );
+}
+
+export function reconcileBankLine(
+  lineId: string,
+  transactionId: string,
+  confirmPending = true
+) {
+  return apiFetch<BankStatementImportDetail>(
+    `/api/v1/governance/reconciliation/lines/${lineId}/reconcile`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        transaction_id: transactionId,
+        confirm_pending: confirmPending,
+      }),
+    }
+  );
+}
+
+export function ignoreBankLine(lineId: string) {
+  return apiFetch<BankStatementImportDetail>(
+    `/api/v1/governance/reconciliation/lines/${lineId}/ignore`,
+    {
+      method: "POST",
+    }
   );
 }

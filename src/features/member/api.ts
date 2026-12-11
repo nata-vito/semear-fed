@@ -8,6 +8,7 @@ export interface FinanceCategory {
   is_active: boolean;
   subject_to_tithe_of_tithes: boolean;
   sort_order: number;
+  monthly_budget_limit?: string | null;
 }
 
 export interface AttachmentItem {
@@ -28,8 +29,9 @@ export interface ContributionItem {
   amount: string;
   competence_date: string;
   payment_method: "PIX" | "TRANSFER" | "CASH_ENVELOPE" | "CARD" | "OTHER";
-  status: "PENDING" | "CONFIRMED" | "REJECTED";
+  status: "PENDING" | "CONFIRMED" | "REJECTED" | "REVERSED";
   description: string | null;
+  congregation?: string | null;
   rejection_reason: string | null;
   reviewed_at: string | null;
   created_at: string;
@@ -59,6 +61,27 @@ export interface MemberEvolutionResponse {
   contributions_count: number;
   monthly_series: MonthlyEvolutionPoint[];
   by_category: CategoryBreakdownItem[];
+}
+
+export interface AnnualReceiptResponse {
+  church_name: string;
+  church_cnpj: string | null;
+  church_city: string | null;
+  church_state: string | null;
+  church_logo_url: string | null;
+  primary_color: string;
+  member_name: string;
+  member_email: string;
+  member_phone: string | null;
+  member_congregation: string | null;
+  year: number;
+  issued_at: string;
+  receipt_code: string;
+  total_confirmed: string;
+  contributions_count: number;
+  by_category: CategoryBreakdownItem[];
+  monthly_series: MonthlyEvolutionPoint[];
+  contributions: ContributionItem[];
 }
 
 export function listIncomeCategories() {
@@ -107,6 +130,12 @@ export function listMyContributions(params: {
 export function getMyEvolution(year: number) {
   return apiFetch<MemberEvolutionResponse>(
     `/api/v1/finance/contributions/me/evolution?year=${year}`
+  );
+}
+
+export function getMyAnnualReceipt(year: number) {
+  return apiFetch<AnnualReceiptResponse>(
+    `/api/v1/finance/contributions/me/annual-receipt?year=${year}`
   );
 }
 

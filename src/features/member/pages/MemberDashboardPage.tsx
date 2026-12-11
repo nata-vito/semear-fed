@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Clock,
   ExternalLink,
+  FileCheck2,
   LogOut,
   PlusCircle,
   ShieldCheck,
@@ -37,6 +38,7 @@ const STATUS_LABELS: Record<string, { label: string; variant: "warning" | "succe
   PENDING: { label: "Em conferência", variant: "warning" },
   CONFIRMED: { label: "Confirmado", variant: "success" },
   REJECTED: { label: "Rejeitado", variant: "danger" },
+  REVERSED: { label: "Estornado", variant: "danger" },
 };
 
 const PAYMENT_LABELS: Record<string, string> = {
@@ -131,6 +133,12 @@ export function MemberDashboardPage() {
                 <Button variant="outline">Painel ADM</Button>
               </Link>
             )}
+            <Link to={`/membro/recibo-anual?year=${selectedYear}`}>
+              <Button variant="outline">
+                <FileCheck2 className="h-4 w-4" />
+                Recibo Anual (PDF)
+              </Button>
+            </Link>
             <Link to="/membro/novo-lancamento">
               <Button>
                 <PlusCircle className="h-4 w-4" />

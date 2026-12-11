@@ -19,6 +19,7 @@ Construída com **Vite + React 19 + TypeScript + Tailwind CSS v4 + TanStack Quer
 - [x] **Fase 4 — White-Label Editável & API Keys**: tela `/admin/configuracoes` para editar nome, logo e cores da igreja ao vivo e gerar/revogar API Keys para agentes de IA e bots de WhatsApp.
 - [x] **Onda 1 — Produtividade Financeira & Tesouraria**: categorias dinâmicas (`/admin/categorias`), busca de membros + relatório individual (`/admin/membros` e `MemberCombobox`), aprovação em lote com modal de confirmação (`/admin/entradas`), balancete anual (`/admin/balancete-anual`) e cálculo configurável de **Dízimo dos Dízimos** com repasse em 1 clique.
 - [x] **Onda 2 — Bot Global Único no WhatsApp**: console `/admin/whatsapp-bot` com **Simulador Interativo Photo-First** (upload de fotos/PDFs, rajada, áudio simulado, botões/listas clicáveis reais), disparo e prévia do **Resumo Proativo** e log de atividades em tempo real.
+- [x] **Onda 3 — Governança Financeira & Escala**: estorno auditado em Entradas/Saídas, edição de membros/permissões em `/admin/membros`, **Recibo Consolidado Anual** (`/membro/recibo-anual`), multi-congregações nos lançamentos/balancete e console `/admin/governanca` (Contas Recorrentes, Tetos Mensais por Categoria e Conciliação Bancária OFX/CSV).
 
 ---
 
@@ -65,6 +66,7 @@ Acesse: `http://localhost:5173`
 | `/onboarding` | `features/auth` | Logado (1º acesso) | Completa dados do membro e permite solicitar acesso ADM |
 | `/membro` | `features/member` | `MEMBER` / `CHURCH_ADMIN` | Portal do Membro: KPIs, gráfico de evolução mês a mês, histórico filtrável e visualização de comprovante |
 | `/membro/novo-lancamento` | `features/member` | `MEMBER` / `CHURCH_ADMIN` | Formulário mobile-first de dízimos/ofertas com upload obrigatório de comprovante ou foto do envelope |
+| `/membro/recibo-anual` | `features/member` | `MEMBER` / `CHURCH_ADMIN` | Recibo Consolidado Anual white-label pronto para impressão / PDF |
 | `/admin` | `features/admin` | `CHURCH_ADMIN` | Dashboard financeiro da igreja (KPIs, gráfico Entradas × Saídas, atalho para Portal do Membro) |
 | `/admin/entradas` | `features/admin` | `CHURCH_ADMIN` | Conferência de comprovantes de membros e lançamento manual (por membro específico ou anônimo) |
 | `/admin/saidas` | `features/admin` | `CHURCH_ADMIN` | Registro e histórico de despesas/saídas da igreja |
@@ -74,6 +76,7 @@ Acesse: `http://localhost:5173`
 | `/admin/categorias` | `features/admin` | `CHURCH_ADMIN` | Gerenciamento dinâmico de categorias (Entrada/Saída, ordem, Dízimo dos Dízimos, ativar/desativar) |
 | `/admin/configuracoes` | `features/admin` | `CHURCH_ADMIN` | Edição de identidade visual white-label, taxa do Dízimo dos Dízimos e API Keys |
 | `/admin/whatsapp-bot` | `features/admin` | `CHURCH_ADMIN` | Console e Simulador Interativo do Bot Global WhatsApp (Photo-First, Resumo Proativo e Logs) |
+| `/admin/governanca` | `features/admin` | `CHURCH_ADMIN` | Contas Recorrentes, Orçamentos Mensais por Categoria e Conciliação Bancária (OFX/CSV) |
 | `/admin/tickets` | `features/tickets` | `CHURCH_ADMIN` | Painel de aprovação/rejeição de solicitações de acesso ADM |
 
 ---
@@ -172,5 +175,5 @@ semear-fed/
   - **Resumo proativo no WhatsApp** gerado em 1 clique para Pastor e Tesoureiro.
   - **Cofre de notas fiscais** e **ações para Membros e ADMs** no mesmo canal.
 
-### Onda 3 — Governança & Escala
-- **Estorno auditado** de lançamentos, **lembretes de contas recorrentes**, **gestão de membros (`/admin/membros`)**, **recibo anual em PDF**, **múltiplas congregações/filiais** e **conciliação bancária** (OFX/CSV e futuro **Open Finance somente leitura**).
+### Onda 3 — Governança & Escala *(Concluída)*
+- [x] **Estorno auditado** de lançamentos (`/admin/entradas` e `/admin/saidas`), **contas recorrentes** e **orçamentos mensais** com alertas de teto (`/admin/governanca`), **gestão completa de membros** (`/admin/membros`), **recibo consolidado anual em PDF** (`/membro/recibo-anual`), **múltiplas congregações/filiais** no balancete e **conciliação bancária OFX/CSV** com auto-match. *(Futuro: Open Finance somente leitura).*

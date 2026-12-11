@@ -6,6 +6,7 @@ import {
   CheckCheck,
   ExternalLink,
   PlusCircle,
+  RotateCcw,
   Search,
   X,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import {
   createAdminInflow,
   listAdminInflows,
   listCategories,
+  reverseTransaction,
   reviewAdminInflow,
 } from "@/features/admin/api";
 import { MemberCombobox } from "@/features/admin/components/MemberCombobox";
@@ -26,7 +28,7 @@ import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { Input } from "@/shared/ui/Input";
 
-type StatusTab = "PENDING" | "CONFIRMED" | "REJECTED" | "";
+type StatusTab = "PENDING" | "CONFIRMED" | "REJECTED" | "REVERSED" | "";
 
 export function AdminInflowsPage() {
   const { session, isLoading: authLoading } = useAuth();
@@ -46,6 +48,10 @@ export function AdminInflowsPage() {
   const [batchModalMode, setBatchModalMode] = useState<"SELECTED" | "FILTERED" | null>(null);
   const [batchFeedback, setBatchFeedback] = useState<string | null>(null);
 
+  // Reversal modal
+  const [reverseTargetId, setReverseTargetId] = useState<string | null>(null);
+  const [reverseReason, setReverseReason] = useState("");
+
   // Manual inflow form
   const [showNewForm, setShowNewForm] = useState(false);
   const [categoryId, setCategoryId] = useState("");
@@ -53,6 +59,7 @@ export function AdminInflowsPage() {
   const [amount, setAmount] = useState("");
   const [competenceDate, setCompetenceDate] = useState(todayStr);
   const [paymentMethod, setPaymentMethod] = useState("CASH_ENVELOPE");
+  const [congregation, setCongregation] = useState("");
   const [description, setDescription] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
 
@@ -135,9 +142,22 @@ export function AdminInflowsPage() {
       setShowNewForm(false);
       setAmount("");
       setDescription("");
+      setCongregation("");
       setMemberUserId("");
       setReceiptFile(null);
       setStatusTab("CONFIRMED");
+      invalidateFinanceQueries();
+      queryClient.invalidateQueries({ queryKey: ["admin-congregations"] });
+    },
+  });
+
+  const reverseMutation = useMutation({
+    mutationFn: ({ txId, reason }: { txId: string; reason: string }) =>
+      reverseTransaction(txId, reason),
+    onSuccess: () => {
+      setReverseTargetId(null);
+      setReverseReason("");
+      setBatchFeedback("Lançamento estornado com registro de auditoria.");
       invalidateFinanceQueries();
     },
   });
@@ -169,6 +189,7 @@ export function AdminInflowsPage() {
       payment_method: paymentMethod,
       member_user_id: memberUserId || undefined,
       description: description.trim() || undefined,
+      congregation: congregation.trim() || undefined,
       receipt: receiptFile,
     });
   };
@@ -296,13 +317,20 @@ export function AdminInflowsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Input
                   id="inflow-desc"
                   label="Descrição (opcional)"
                   placeholder="Ex: Culto de domingo à noite"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                />
+                <Input
+                  id="inflow-congregation"
+                  label="Congregação / Filial (opcional)"
+                  placeholder="Ex: Sede, Filial Norte"
+                  value={congregation}
+                  onChange={(e) => setCongregation(e.target.value)}
                 />
                 <div className="space-y-1.5">
                   <label className="block text-sm font-medium text-slate-700">
@@ -335,6 +363,7 @@ export function AdminInflowsPage() {
                   ["PENDING", "Pendentes"],
                   ["CONFIRMED", "Confirmadas"],
                   ["REJECTED", "Rejeitadas"],
+                  ["REVERSED", "Estornadas"],
                   ["", "Todas"],
                 ] as [StatusTab, string][]
               ).map(([tab, label]) => (
@@ -451,7 +480,7 @@ export function AdminInflowsPage() {
                           variant={
                             tx.status === "CONFIRMED"
                               ? "success"
-                              : tx.status === "REJECTED"
+                              : tx.status === "REJECTED" || tx.status === "REVERSED"
                                 ? "danger"
                                 : "warning"
                           }
@@ -460,8 +489,11 @@ export function AdminInflowsPage() {
                             ? "Aguardando conferência"
                             : tx.status === "CONFIRMED"
                               ? "Confirmado"
-                              : "Rejeitado"}
+                              : tx.status === "REVERSED"
+                                ? "Estornado"
+                                : "Rejeitado"}
                         </Badge>
+                        {tx.congregation && <Badge>{tx.congregation}</Badge>}
                       </div>
                       <p className="text-sm text-slate-700 mt-0.5">
                         {tx.member_name ? (
@@ -487,7 +519,7 @@ export function AdminInflowsPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <span className="text-lg font-bold text-slate-900">
                       {formatBRL(tx.amount)}
                     </span>
@@ -500,6 +532,18 @@ export function AdminInflowsPage() {
                       >
                         <ExternalLink className="h-4 w-4" />
                         Ver Comprovante
+                      </Button>
+                    )}
+                    {tx.status === "CONFIRMED" && (
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setReverseTargetId(tx.transaction_id);
+                          setReverseReason("");
+                        }}
+                      >
+                        <RotateCcw className="h-4 w-4 text-rose-600" />
+                        Estornar
                       </Button>
                     )}
                   </div>
@@ -549,7 +593,10 @@ export function AdminInflowsPage() {
 
                 {tx.rejection_reason && (
                   <p className="text-xs text-rose-700">
-                    <strong>Motivo da rejeição:</strong> {tx.rejection_reason}
+                    <strong>
+                      {tx.status === "REVERSED" ? "Registro de estorno:" : "Motivo da rejeição:"}
+                    </strong>{" "}
+                    {tx.rejection_reason}
                   </p>
                 )}
               </Card>
@@ -557,6 +604,58 @@ export function AdminInflowsPage() {
           </div>
         )}
       </div>
+
+      {/* Confirmation Modal for Audited Reversal */}
+      {reverseTargetId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <Card className="w-full max-w-md space-y-4">
+            <h2 className="text-lg font-bold text-slate-900">
+              Estornar Lançamento (Auditado)
+            </h2>
+            <p className="text-xs text-slate-600">
+              O histórico nunca é apagado: o lançamento ficará marcado como{" "}
+              <strong>Estornado</strong> no AuditLog e sairá do balancete do mês.
+            </p>
+            <Input
+              id="reverse-inflow-reason"
+              label="Motivo do Estorno (mín. 5 caracteres)"
+              placeholder="Ex: Lançamento duplicado na conferência..."
+              value={reverseReason}
+              onChange={(e) => setReverseReason(e.target.value)}
+            />
+            {reverseMutation.isError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                {reverseMutation.error instanceof ApiError
+                  ? reverseMutation.error.message
+                  : "Erro ao estornar lançamento."}
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setReverseTargetId(null)}
+                disabled={reverseMutation.isPending}
+              >
+                Cancelar
+              </Button>
+              <Button
+                onClick={() =>
+                  reverseMutation.mutate({
+                    txId: reverseTargetId,
+                    reason: reverseReason.trim(),
+                  })
+                }
+                disabled={
+                  reverseMutation.isPending || reverseReason.trim().length < 5
+                }
+              >
+                <RotateCcw className="h-4 w-4" />
+                {reverseMutation.isPending ? "Estornando..." : "Confirmar Estorno"}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
 
       {/* Confirmation Modal for Batch Approval */}
       {batchModalMode && (

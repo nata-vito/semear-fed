@@ -1,15 +1,24 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, PlusCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ExternalLink,
+  PlusCircle,
+  RotateCcw,
+} from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import {
   createAdminOutflow,
+  getExpenseBudgets,
   listAdminOutflows,
   listCategories,
+  reverseTransaction,
 } from "@/features/admin/api";
 import { formatBRL, openAttachmentInNewTab } from "@/features/member/api";
 import { ApiError } from "@/shared/api/client";
 import { useAuth } from "@/shared/auth/AuthContext";
+import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { Input } from "@/shared/ui/Input";
@@ -28,8 +37,11 @@ export function AdminOutflowsPage() {
   const [amount, setAmount] = useState("");
   const [competenceDate, setCompetenceDate] = useState(todayStr);
   const [paymentMethod, setPaymentMethod] = useState("PIX");
+  const [congregation, setCongregation] = useState("");
   const [description, setDescription] = useState("");
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
+  const [reverseTargetId, setReverseTargetId] = useState<string | null>(null);
+  const [reverseReason, setReverseReason] = useState("");
 
   const isAdmin = session?.role === "CHURCH_ADMIN";
 
@@ -46,6 +58,16 @@ export function AdminOutflowsPage() {
     enabled: isAdmin,
   });
 
+  const { data: budgets } = useQuery({
+    queryKey: ["governance-budgets", selectedYear, selectedMonth ?? new Date().getMonth() + 1],
+    queryFn: () =>
+      getExpenseBudgets(
+        selectedYear,
+        selectedMonth ?? new Date().getMonth() + 1
+      ),
+    enabled: isAdmin,
+  });
+
   useEffect(() => {
     if (!categoryId && categories && categories.length > 0) {
       setCategoryId(categories[0].category_id);
@@ -57,10 +79,26 @@ export function AdminOutflowsPage() {
     onSuccess: () => {
       setAmount("");
       setDescription("");
+      setCongregation("");
       setInvoiceFile(null);
       queryClient.invalidateQueries({ queryKey: ["admin-outflows"] });
       queryClient.invalidateQueries({ queryKey: ["church-evolution"] });
       queryClient.invalidateQueries({ queryKey: ["balance-sheet"] });
+      queryClient.invalidateQueries({ queryKey: ["governance-budgets"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-congregations"] });
+    },
+  });
+
+  const reverseMutation = useMutation({
+    mutationFn: ({ txId, reason }: { txId: string; reason: string }) =>
+      reverseTransaction(txId, reason),
+    onSuccess: () => {
+      setReverseTargetId(null);
+      setReverseReason("");
+      queryClient.invalidateQueries({ queryKey: ["admin-outflows"] });
+      queryClient.invalidateQueries({ queryKey: ["church-evolution"] });
+      queryClient.invalidateQueries({ queryKey: ["balance-sheet"] });
+      queryClient.invalidateQueries({ queryKey: ["governance-budgets"] });
     },
   });
 
@@ -69,7 +107,14 @@ export function AdminOutflowsPage() {
   if (!isAdmin) return <Navigate to="/membro" replace />;
 
   const totalOutflows =
-    outflows?.reduce((acc, item) => acc + Number(item.amount), 0) ?? 0;
+    outflows
+      ?.filter((item) => item.status === "CONFIRMED")
+      .reduce((acc, item) => acc + Number(item.amount), 0) ?? 0;
+
+  const budgetAlerts =
+    budgets?.filter(
+      (b) => b.alert_level === "WARNING" || b.alert_level === "EXCEEDED"
+    ) ?? [];
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -80,6 +125,7 @@ export function AdminOutflowsPage() {
       competence_date: competenceDate,
       payment_method: paymentMethod,
       description: description.trim() || undefined,
+      congregation: congregation.trim() || undefined,
       invoice: invoiceFile,
     });
   };
@@ -99,6 +145,25 @@ export function AdminOutflowsPage() {
             Controle de Saídas / Despesas
           </h1>
         </div>
+
+        {budgetAlerts.length > 0 && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1">
+            <div className="flex items-center gap-1.5 font-semibold">
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              Alertas de Orçamento Mensal
+            </div>
+            <p>
+              {budgetAlerts
+                .map(
+                  (b) =>
+                    `${b.category_name}: ${b.usage_percent}% (${
+                      b.alert_level === "EXCEEDED" ? "Excedido" : "Atenção"
+                    })`
+                )
+                .join(" • ")}
+            </p>
+          </div>
+        )}
 
         <Card className="space-y-4">
           <div className="flex items-center gap-2 font-semibold text-slate-900">
@@ -169,13 +234,20 @@ export function AdminOutflowsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Input
                 id="outflow-desc"
                 label="Descrição"
                 placeholder="Ex: Conta de energia elétrica do templo"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
+              />
+              <Input
+                id="outflow-congregation"
+                label="Congregação / Filial (opcional)"
+                placeholder="Ex: Sede, Filial Norte"
+                value={congregation}
+                onChange={(e) => setCongregation(e.target.value)}
               />
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">
@@ -254,15 +326,34 @@ export function AdminOutflowsPage() {
                   className="py-3.5 flex flex-wrap items-center justify-between gap-3"
                 >
                   <div>
-                    <p className="font-semibold text-slate-900">{tx.category_name}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-slate-900">
+                        {tx.category_name}
+                      </p>
+                      {tx.status === "REVERSED" && (
+                        <Badge variant="danger">Estornado</Badge>
+                      )}
+                      {tx.congregation && <Badge>{tx.congregation}</Badge>}
+                    </div>
                     <p className="text-xs text-slate-500">
                       {new Date(`${tx.competence_date}T00:00:00`).toLocaleDateString("pt-BR")} •{" "}
                       {tx.payment_method}
                       {tx.description ? ` • ${tx.description}` : ""}
                     </p>
+                    {tx.rejection_reason && (
+                      <p className="text-xs text-rose-700 mt-0.5">
+                        {tx.rejection_reason}
+                      </p>
+                    )}
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-rose-700">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`font-bold ${
+                        tx.status === "REVERSED"
+                          ? "text-slate-400 line-through"
+                          : "text-rose-700"
+                      }`}
+                    >
                       - {formatBRL(tx.amount)}
                     </span>
                     {tx.attachments[0] && (
@@ -277,6 +368,19 @@ export function AdminOutflowsPage() {
                         Nota
                       </button>
                     )}
+                    {tx.status === "CONFIRMED" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReverseTargetId(tx.transaction_id);
+                          setReverseReason("");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 cursor-pointer"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Estornar
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -284,6 +388,57 @@ export function AdminOutflowsPage() {
           )}
         </Card>
       </div>
+
+      {reverseTargetId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <Card className="w-full max-w-md space-y-4">
+            <h2 className="text-lg font-bold text-slate-900">
+              Estornar Saída (Auditado)
+            </h2>
+            <p className="text-xs text-slate-600">
+              O histórico permanece intacto para auditoria; o lançamento será
+              marcado como <strong>Estornado</strong>.
+            </p>
+            <Input
+              id="reverse-outflow-reason"
+              label="Motivo do Estorno (mín. 5 caracteres)"
+              placeholder="Ex: Pagamento cancelado ou duplicado..."
+              value={reverseReason}
+              onChange={(e) => setReverseReason(e.target.value)}
+            />
+            {reverseMutation.isError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                {reverseMutation.error instanceof ApiError
+                  ? reverseMutation.error.message
+                  : "Erro ao estornar saída."}
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setReverseTargetId(null)}
+                disabled={reverseMutation.isPending}
+              >
+                Cancelar
+              </Button>
+              <Button
+                onClick={() =>
+                  reverseMutation.mutate({
+                    txId: reverseTargetId,
+                    reason: reverseReason.trim(),
+                  })
+                }
+                disabled={
+                  reverseMutation.isPending || reverseReason.trim().length < 5
+                }
+              >
+                <RotateCcw className="h-4 w-4" />
+                {reverseMutation.isPending ? "Estornando..." : "Confirmar Estorno"}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </main>
   );
 }

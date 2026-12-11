@@ -6,6 +6,7 @@ import {
   BarChart3,
   CalendarRange,
   FileSpreadsheet,
+  Landmark,
   LogOut,
   MessageCircle,
   Settings,
@@ -240,6 +241,19 @@ export function AdminDashboardPage() {
               <h2 className="font-semibold text-slate-900">Bot WhatsApp Global</h2>
               <p className="text-xs text-slate-600">
                 Simulador Photo-First, resumo proativo, logs e Meta Cloud API.
+              </p>
+            </Card>
+          </Link>
+
+          <Link to="/admin/governanca" className="block">
+            <Card className="h-full space-y-2 hover:border-[var(--brand-primary)] transition">
+              <div className="flex items-center justify-between">
+                <Landmark className="h-6 w-6 text-indigo-600" />
+                <Badge variant="warning">Onda 3</Badge>
+              </div>
+              <h2 className="font-semibold text-slate-900">Governança & Conciliação</h2>
+              <p className="text-xs text-slate-600">
+                Contas recorrentes, orçamentos por categoria e extrato OFX/CSV.
               </p>
             </Card>
           </Link>

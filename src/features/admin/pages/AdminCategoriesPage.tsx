@@ -25,12 +25,14 @@ export function AdminCategoriesPage() {
   const [kind, setKind] = useState<"INCOME" | "EXPENSE">("INCOME");
   const [subjectToTithe, setSubjectToTithe] = useState(false);
   const [sortOrder, setSortOrder] = useState("10");
+  const [monthlyBudget, setMonthlyBudget] = useState("");
 
   // Inline editing state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editTithe, setEditTithe] = useState(false);
   const [editOrder, setEditOrder] = useState("0");
+  const [editBudget, setEditBudget] = useState("");
 
   const { data: categories, isLoading } = useQuery({
     queryKey: ["admin-categories"],
@@ -51,6 +53,7 @@ export function AdminCategoriesPage() {
     onSuccess: () => {
       setName("");
       setSubjectToTithe(false);
+      setMonthlyBudget("");
       invalidate();
     },
   });
@@ -81,6 +84,10 @@ export function AdminCategoriesPage() {
       kind,
       subject_to_tithe_of_tithes: kind === "INCOME" ? subjectToTithe : false,
       sort_order: Number(sortOrder) || 0,
+      monthly_budget_limit:
+        kind === "EXPENSE" && monthlyBudget.trim()
+          ? monthlyBudget.replace(",", ".").trim()
+          : null,
     });
   };
 
@@ -89,6 +96,7 @@ export function AdminCategoriesPage() {
     setEditName(cat.name);
     setEditTithe(cat.subject_to_tithe_of_tithes);
     setEditOrder(String(cat.sort_order));
+    setEditBudget(cat.monthly_budget_limit ? String(cat.monthly_budget_limit) : "");
   };
 
   const incomeCategories = categories?.filter((c) => c.kind === "INCOME") ?? [];
@@ -125,7 +133,7 @@ export function AdminCategoriesPage() {
                         onChange={(e) => setEditOrder(e.target.value)}
                       />
                     </div>
-                    {isIncome && (
+                    {isIncome ? (
                       <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
                         <input
                           type="checkbox"
@@ -135,6 +143,16 @@ export function AdminCategoriesPage() {
                         />
                         Incide Dízimo dos Dízimos
                       </label>
+                    ) : (
+                      <Input
+                        label="Teto Mensal (R$ opcional)"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="Ex: 500.00 (0 para ilimitado)"
+                        value={editBudget}
+                        onChange={(e) => setEditBudget(e.target.value)}
+                      />
                     )}
                     <div className="flex gap-2 justify-end">
                       <Button
@@ -154,6 +172,11 @@ export function AdminCategoriesPage() {
                               name: editName.trim(),
                               sort_order: Number(editOrder) || 0,
                               subject_to_tithe_of_tithes: isIncome ? editTithe : undefined,
+                              monthly_budget_limit: !isIncome
+                                ? editBudget.trim()
+                                  ? editBudget.replace(",", ".").trim()
+                                  : "0"
+                                : undefined,
                             },
                           })
                         }
@@ -178,6 +201,11 @@ export function AdminCategoriesPage() {
                         {!cat.is_active && <Badge variant="danger">Inativa</Badge>}
                         {isIncome && cat.subject_to_tithe_of_tithes && (
                           <Badge variant="success">Base Dízimo dos Dízimos</Badge>
+                        )}
+                        {!isIncome && cat.monthly_budget_limit && (
+                          <Badge variant="warning">
+                            Teto: R$ {Number(cat.monthly_budget_limit).toFixed(2)}/mês
+                          </Badge>
                         )}
                       </div>
                       <p className="text-xs text-slate-400">Ordem: {cat.sort_order}</p>
@@ -279,7 +307,7 @@ export function AdminCategoriesPage() {
               />
             </div>
 
-            {kind === "INCOME" && (
+            {kind === "INCOME" ? (
               <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
@@ -289,6 +317,19 @@ export function AdminCategoriesPage() {
                 />
                 Incide no cálculo de <strong>Dízimo dos Dízimos</strong>
               </label>
+            ) : (
+              <div className="max-w-xs">
+                <Input
+                  id="cat-budget"
+                  label="Teto Mensal de Gasto (R$ opcional)"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="Ex: 500.00"
+                  value={monthlyBudget}
+                  onChange={(e) => setMonthlyBudget(e.target.value)}
+                />
+              </div>
             )}
 
             <div className="flex justify-end">

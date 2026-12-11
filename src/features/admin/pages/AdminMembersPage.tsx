@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ExternalLink,
+  FileCheck2,
+  Pencil,
   Printer,
   Search,
   User,
@@ -18,22 +20,30 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { getMemberReport, listChurchMembers } from "@/features/admin/api";
+import {
+  getMemberReport,
+  listChurchMembers,
+  updateChurchMember,
+} from "@/features/admin/api";
 import { formatBRL, openAttachmentInNewTab } from "@/features/member/api";
+import { ApiError } from "@/shared/api/client";
 import { useAuth } from "@/shared/auth/AuthContext";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
+import { Input } from "@/shared/ui/Input";
 
 const STATUS_MAP: Record<string, { label: string; variant: "warning" | "success" | "danger" }> = {
   PENDING: { label: "Em conferência", variant: "warning" },
   CONFIRMED: { label: "Confirmado", variant: "success" },
   REJECTED: { label: "Rejeitado", variant: "danger" },
+  REVERSED: { label: "Estornado", variant: "danger" },
 };
 
 export function AdminMembersPage() {
   const { session, isLoading: authLoading } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
 
   const isAdmin = session?.role === "CHURCH_ADMIN";
   const currentYear = new Date().getFullYear();
@@ -44,6 +54,12 @@ export function AdminMembersPage() {
     searchParams.get("id") ?? ""
   );
   const [selectedYear, setSelectedYear] = useState(currentYear);
+
+  const [showEditMember, setShowEditMember] = useState(false);
+  const [editPhone, setEditPhone] = useState("");
+  const [editCongregation, setEditCongregation] = useState("");
+  const [editRole, setEditRole] = useState<"MEMBER" | "CHURCH_ADMIN">("MEMBER");
+  const [editSuccess, setEditSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput), 300);
@@ -62,13 +78,49 @@ export function AdminMembersPage() {
     enabled: isAdmin && Boolean(selectedUserId),
   });
 
+  useEffect(() => {
+    if (report?.member) {
+      setEditPhone(report.member.phone ?? "");
+      setEditCongregation(report.member.congregation ?? "");
+      setEditRole(
+        report.member.role === "CHURCH_ADMIN" ? "CHURCH_ADMIN" : "MEMBER"
+      );
+    }
+  }, [report?.member]);
+
+  const updateMemberMutation = useMutation({
+    mutationFn: (payload: {
+      phone: string | null;
+      congregation: string | null;
+      role: "MEMBER" | "CHURCH_ADMIN";
+    }) => updateChurchMember(selectedUserId, payload),
+    onSuccess: () => {
+      setShowEditMember(false);
+      setEditSuccess("Dados e permissões do membro atualizados!");
+      queryClient.invalidateQueries({ queryKey: ["admin-member-report", selectedUserId] });
+      queryClient.invalidateQueries({ queryKey: ["admin-members-directory"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-congregations"] });
+    },
+  });
+
   if (authLoading) return null;
   if (!session) return <Navigate to="/" replace />;
   if (!isAdmin) return <Navigate to="/membro" replace />;
 
   const handleSelectMember = (uid: string) => {
     setSelectedUserId(uid);
+    setShowEditMember(false);
+    setEditSuccess(null);
     setSearchParams({ id: uid });
+  };
+
+  const handleSaveMember = (e: FormEvent) => {
+    e.preventDefault();
+    updateMemberMutation.mutate({
+      phone: editPhone.trim() || null,
+      congregation: editCongregation.trim() || null,
+      role: editRole,
+    });
   };
 
   const chartData =
@@ -182,19 +234,114 @@ export function AdminMembersPage() {
                         {report.member.congregation ? ` • ${report.member.congregation}` : ""}
                       </p>
                     </div>
-                    <select
-                      aria-label="Selecionar ano"
-                      value={selectedYear}
-                      onChange={(e) => setSelectedYear(Number(e.target.value))}
-                      className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm print:hidden"
-                    >
-                      {[currentYear, currentYear - 1, currentYear - 2].map((y) => (
-                        <option key={y} value={y}>
-                          {y}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex flex-wrap items-center gap-2 print:hidden">
+                      <Link
+                        to={`/membro/recibo-anual?memberId=${report.member.user_id}&year=${selectedYear}`}
+                      >
+                        <Button variant="outline">
+                          <FileCheck2 className="h-4 w-4" />
+                          Recibo Anual (PDF)
+                        </Button>
+                      </Link>
+                      <Button
+                        variant="outline"
+                        onClick={() => setShowEditMember((v) => !v)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                        Editar Membro
+                      </Button>
+                      <select
+                        aria-label="Selecionar ano"
+                        value={selectedYear}
+                        onChange={(e) => setSelectedYear(Number(e.target.value))}
+                        className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                      >
+                        {[currentYear, currentYear - 1, currentYear - 2].map((y) => (
+                          <option key={y} value={y}>
+                            {y}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
+
+                  {editSuccess && (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                      {editSuccess}
+                    </div>
+                  )}
+
+                  {showEditMember && (
+                    <form
+                      onSubmit={handleSaveMember}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 print:hidden"
+                    >
+                      <p className="text-xs font-semibold text-slate-800">
+                        Editar Cadastro & Permissão
+                      </p>
+                      {updateMemberMutation.isError && (
+                        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                          {updateMemberMutation.error instanceof ApiError
+                            ? updateMemberMutation.error.message
+                            : "Erro ao atualizar membro."}
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <Input
+                          id="edit-member-phone"
+                          label="WhatsApp / Telefone"
+                          placeholder="11999998888"
+                          value={editPhone}
+                          onChange={(e) => setEditPhone(e.target.value)}
+                        />
+                        <Input
+                          id="edit-member-congregation"
+                          label="Congregação / Filial"
+                          placeholder="Ex: Sede, Filial Norte"
+                          value={editCongregation}
+                          onChange={(e) => setEditCongregation(e.target.value)}
+                        />
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="edit-member-role"
+                            className="block text-sm font-medium text-slate-700"
+                          >
+                            Permissão
+                          </label>
+                          <select
+                            id="edit-member-role"
+                            value={editRole}
+                            onChange={(e) =>
+                              setEditRole(
+                                e.target.value as "MEMBER" | "CHURCH_ADMIN"
+                              )
+                            }
+                            className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                          >
+                            <option value="MEMBER">Membro</option>
+                            <option value="CHURCH_ADMIN">Administrador (ADM)</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => setShowEditMember(false)}
+                        >
+                          Cancelar
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={updateMemberMutation.isPending}
+                        >
+                          {updateMemberMutation.isPending
+                            ? "Salvando..."
+                            : "Salvar Alterações"}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="rounded-xl bg-emerald-50 p-3 border border-emerald-200">

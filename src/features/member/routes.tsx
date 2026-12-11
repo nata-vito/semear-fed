@@ -11,8 +11,14 @@ const NewContributionPage = lazy(() =>
     default: m.NewContributionPage,
   }))
 );
+const MemberAnnualReceiptPage = lazy(() =>
+  import("./pages/MemberAnnualReceiptPage").then((m) => ({
+    default: m.MemberAnnualReceiptPage,
+  }))
+);
 
 export const memberRoutes: RouteObject[] = [
   { path: "/membro", element: <MemberDashboardPage /> },
   { path: "/membro/novo-lancamento", element: <NewContributionPage /> },
+  { path: "/membro/recibo-anual", element: <MemberAnnualReceiptPage /> },
 ];
